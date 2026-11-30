@@ -1,0 +1,44 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        ffmpeg: [ "1", "0" ]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        if: matrix.ffmpeg == '1'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libavformat-dev libavcodec-dev libavutil-dev pkg-config
+
+      - name: Build
+        run: make -j"$(nproc)" NO_FFMPEG=$(( 1 - ${{ matrix.ffmpeg }} ))
+
+      - name: Test
+        run: make test NO_FFMPEG=$(( 1 - ${{ matrix.ffmpeg }} ))
+
+      - name: Smoke test
+        run: |
+          ./file-probe --version
+          ./file-probe README.MD
+          ./file-probe --pretty --hash=all Makefile
+
+  sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libavformat-dev libavcodec-dev libavutil-dev pkg-config
+      - name: Test with ASan + UBSan
+        run: |
+          make test BUILD_DIR=build-asan CXXFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined" TARGET=file-probe-asan

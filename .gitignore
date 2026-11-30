@@ -1,2 +1,6 @@
 file-probe
+file-probe-debug
+file-probe-asan
 build/
+build-debug/
+build-asan/

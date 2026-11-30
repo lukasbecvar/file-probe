@@ -1,26 +1,68 @@
 # File probe
-Basic utility for get information about files and directories.
+Command-line utility that shows detailed information about files and directories.
 
 ## Preview
 ![file-probe preview](.github/assets/preview.png)
 
+## Features
+- **Content-based type detection** (magic bytes, ~150 formats) with MIME type and a warning when the extension does not match the content
+- **Filesystem metadata**: permissions incl. octal and setuid/setgid/sticky, owner/group, your own access rights, modification/access/change/**creation** time, inode, hard links, filesystem and mount point, file attributes (immutable, append-only...), extended attributes and ACLs, sparse files
+- **Checksums**: MD5, SHA-1 and SHA-256 in a single pass, with `--verify` to compare against a known checksum
+- **Text**: encoding (ASCII, UTF-8, UTF-16/32, BOM, legacy 8-bit), line endings, lines, words, characters, longest line, trailing whitespace
+- **Images**: resolution, channels, bit depth and EXIF (camera, lens, exposure, aperture, ISO, date taken, orientation, GPS)
+- **Audio/video** (via FFmpeg): container, duration, bitrate, chapters, tags and every stream (codec, profile, resolution, frame rate, sample rate, channels, language)
+- **Archives**: ZIP/ZIP64 (entries, uncompressed size, compression ratio, encryption), tar, gzip
+- **PDF** (version, encryption, page count) and **ELF binaries** (architecture, PIE/static/dynamic, interpreter, needed libraries, stripped, build ID)
+- **Directories**: recursive size (hard links counted once), allocated size, file and directory counts, newest and oldest file, largest files, breakdown by extension
+- Symlink chains and broken links, FIFOs, sockets and devices (never opened, so they can't block the program)
+- Text or JSON output, several paths in one run, colours only when writing to a terminal (`NO_COLOR` is respected)
+
 ## Usage
 ```bash
-file-probe <path>
+file-probe [options] <path>...
 ```
+
+| Option | Description |
+|---|---|
+| `-j`, `--json` | Machine-readable JSON output (an array when several paths are given) |
+| `--pretty` | Indented JSON (implies `--json`) |
+| `--color[=auto\|always\|never]`, `--no-color` | Colour control |
+| `--hash=md5,sha1,sha256,all,none` | Checksums to compute (default `sha256`) |
+| `--no-hash` | Skip checksums (fast for large files) |
+| `--verify=HASH` | Verify the file against an MD5/SHA-1/SHA-256 checksum |
+| `-n`, `--top=N` | Number of largest files to list for directories (default 5) |
+| `-d`, `--max-depth=N` | Limit directory recursion |
+| `--no-content` | Skip content analysis (text stats, media, EXIF, archives) |
+| `-V`, `--version` | Show the version |
+
+Exit status: `0` success, `1` a path does not exist or verification failed, `2` usage error.
+
+### Examples
+```bash
+file-probe photo.jpg                          # EXIF, resolution, checksum...
+file-probe --hash=all --verify=<sha256> image.iso
+file-probe -n 10 --no-hash ~/Downloads        # 10 largest files in a directory
+file-probe --json *.mp4 | jq '.[].media.durationSeconds'
+```
+
+## Dependencies
+- C++17 compiler (GCC 9+ or Clang 10+), Linux
+- FFmpeg development libraries (`libavformat`, `libavcodec`, `libavutil`), e.g. `sudo apt install libavformat-dev libavcodec-dev libavutil-dev pkg-config`
+  - optional: `make NO_FFMPEG=1` builds without them (no audio/video details)
 
 ## Build from source
 ```bash
 git clone git@github.com:lukasbecvar/file-probe.git
 cd file-probe
-make
+make            # release build
+make test       # unit tests
+make debug      # build with AddressSanitizer + UBSan (file-probe-debug)
 ```
 
 ## Installation
 ```bash
-git clone git@github.com:lukasbecvar/file-probe.git
-cd file-probe
-sudo make install
+sudo make install                 # installs to /usr/local/bin
+make install PREFIX=$HOME/.local  # per-user install
 ```
 
 ## License

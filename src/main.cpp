@@ -1,48 +1,77 @@
+#include <cstdlib>
 #include <iostream>
-#include <filesystem>
+#include <unistd.h>
 #include "file_probe/cli.hpp"
 #include "file_probe/utils.hpp"
 #include "file_probe/render.hpp"
 #include "file_probe/collector.hpp"
 
+namespace {
+    bool use_color(file_probe::ColorMode mode) {
+        switch (mode) {
+            case file_probe::ColorMode::Always: return true;
+            case file_probe::ColorMode::Never: return false;
+            case file_probe::ColorMode::Auto:
+            default: {
+                const char* no_color = std::getenv("NO_COLOR");
+                if (no_color && *no_color) return false;
+                const char* term = std::getenv("TERM");
+                if (term && std::string(term) == "dumb") return false;
+                return isatty(STDOUT_FILENO) == 1;
+            }
+        }
+    }
+}
+
 int main(int argc, char* argv[]) {
-    auto options = file_probe::parse_cli(argc, argv);
+    std::ios::sync_with_stdio(false);
+    const std::string program_name = argc > 0 ? argv[0] : "file-probe";
+    const auto options = file_probe::parse_cli(argc, argv);
 
     if (!options.valid) {
         if (options.json_output) {
-            std::cout << "{\"error\":\"" << file_probe::json_escape(options.error_message) << "\"}\n";
+            std::cout << "{\"error\":" << file_probe::json_string(options.error_message) << "}\n";
         } else {
-            std::cerr << "\033[1;31m" << options.error_message << "\033[0m\n";
-            std::cerr << "\033[1;31mUsage: " << argv[0] << " [options] <path>\033[0m\n";
+            const bool color = isatty(STDERR_FILENO) == 1 && !std::getenv("NO_COLOR");
+            std::cerr << (color ? "\033[1;31m" : "") << "Error: " << options.error_message << (color ? "\033[0m" : "") << "\n"
+                      << "Usage: " << program_name << " [options] <path>...\n"
+                      << "Try '" << program_name << " --help' for more information.\n";
         }
-        return 1;
+        return 2;
     }
 
-    if (options.show_help || !options.path) {
-        file_probe::print_help(argv[0]);
+    if (options.show_help) {
+        file_probe::print_help(std::cout, program_name);
+        return 0;
+    }
+    if (options.show_version) {
+        file_probe::print_version(std::cout);
         return 0;
     }
 
-    const std::filesystem::path target_path = *options.path;
-    file_probe::FileReport report = file_probe::collect_file_report(target_path);
+    const bool color = use_color(options.color);
+    int exit_code = 0;
+    std::vector<file_probe::Report> reports;
 
-    if (!report.target_exists && !report.symlink.is_symlink) {
-        if (options.json_output) {
-            std::cout << "{"
-                      << "\"path\":\"" << file_probe::json_escape(report.absolute_path.string()) << "\","
-                      << "\"error\":\"File does not exist\""
-                      << "}\n";
-        } else {
-            std::cerr << "\033[1;31mError: File does not exist!\033[0m\n";
+    for (std::size_t i = 0; i < options.paths.size(); ++i) {
+        file_probe::Report report = file_probe::collect_report(options.paths[i], options);
+        if (report.error || (report.verify_ok && !*report.verify_ok)) {
+            exit_code = 1;
         }
-        return 1;
+
+        if (options.json_output) {
+            reports.push_back(std::move(report));
+        } else {
+            if (i > 0) {
+                std::cout << "\n";
+            }
+            file_probe::render_text(report.error ? std::cerr : std::cout, report, report.error ? (isatty(STDERR_FILENO) == 1 && color) : color);
+            std::cout.flush();
+        }
     }
 
     if (options.json_output) {
-        file_probe::render_json(report);
-    } else {
-        file_probe::render_text(report);
+        std::cout << file_probe::render_json_document(reports, options.json_pretty) << "\n";
     }
-
-    return 0;
+    return exit_code;
 }

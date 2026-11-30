@@ -1,210 +1,320 @@
-#include <vector>
-#include <sstream>
-#include <iostream>
-#include <optional>
+#include <algorithm>
 #include "file_probe/utils.hpp"
 #include "file_probe/render.hpp"
 
 namespace file_probe {
 
     namespace {
-        constexpr const char* kColorReset = "\033[0m";
-        constexpr const char* kColorKey = "\033[1;34m";
-        constexpr const char* kColorValue = "\033[1;32m";
-        constexpr const char* kColorError = "\033[1;31m";
-
-        class JsonBuilder {
-        public:
-            void add_string(const std::string& key, const std::string& value) {
-                add_separator();
-                stream_ << "\"" << key << "\":\"" << json_escape(value) << "\"";
-            }
-
-            void add_number(const std::string& key, uintmax_t value) {
-                add_separator();
-                stream_ << "\"" << key << "\":" << value;
-            }
-
-            void add_bool(const std::string& key, bool value) {
-                add_separator();
-                stream_ << "\"" << key << "\":" << (value ? "true" : "false");
-            }
-
-            void add_optional_string(const std::string& key, const std::optional<std::string>& value) {
-                add_separator();
-                stream_ << "\"" << key << "\":";
-                if (value && !value->empty()) {
-                    stream_ << "\"" << json_escape(*value) << "\"";
-                } else {
-                    stream_ << "null";
-                }
-            }
-
-            void add_array(const std::string& key, const std::vector<std::string>& values) {
-                if (values.empty()) {
-                    return;
-                }
-                add_separator();
-                stream_ << "\"" << key << "\":[";
-                for (std::size_t i = 0; i < values.size(); ++i) {
-                    if (i > 0) {
-                        stream_ << ",";
-                    }
-                    stream_ << "\"" << json_escape(values[i]) << "\"";
-                }
-                stream_ << "]";
-            }
-
-            std::string str() const {
-                return stream_.str();
-            }
-
-        private:
-            void add_separator() {
-                if (first_) {
-                    first_ = false;
-                } else {
-                    stream_ << ",";
-                }
-            }
-
-            bool first_ = true;
-            std::ostringstream stream_;
+        struct Palette {
+            const char* reset = "";
+            const char* bold = "";
+            const char* header = "";
+            const char* title = "";
+            const char* key = "";
+            const char* value = "";
+            const char* dim = "";
+            const char* warning = "";
+            const char* error = "";
+            const char* ok = "";
         };
 
-        void render_symlink_text(const FileReport& report) {
-            std::cout << kColorKey << "Symlink: " << kColorValue
-                    << (report.symlink.is_symlink ? "Yes" : "No") << kColorReset << "\n";
-            if (report.symlink.is_symlink) {
-                std::cout << kColorKey << "Symlink Target: " << kColorValue;
-                if (report.symlink.target) {
-                    std::cout << *report.symlink.target;
-                } else if (report.symlink.error) {
-                    std::cout << *report.symlink.error;
-                } else {
-                    std::cout << "Unavailable";
+        Palette make_palette(bool color) {
+            Palette palette;
+            if (color) {
+                palette.reset = "\033[0m";
+                palette.bold = "\033[1m";
+                palette.header = "\033[1;36m";
+                palette.title = "\033[1;33m";
+                palette.key = "\033[1;34m";
+                palette.value = "\033[32m";
+                palette.dim = "\033[2m";
+                palette.warning = "\033[1;33m";
+                palette.error = "\033[1;31m";
+                palette.ok = "\033[1;32m";
+            }
+            return palette;
+        }
+
+        // Display width in terminal columns (UTF-8 aware, ignores combining marks roughly).
+        std::size_t display_width(const std::string& text) {
+            std::size_t width = 0;
+            for (unsigned char c : text) {
+                if ((c & 0xC0) != 0x80) {
+                    ++width;
                 }
-                std::cout << kColorReset << "\n";
+            }
+            return width;
+        }
+
+        std::string pad(const std::string& text, std::size_t width) {
+            const std::size_t current = display_width(text);
+            return current >= width ? text : text + std::string(width - current, ' ');
+        }
+
+        std::string pad_left(const std::string& text, std::size_t width) {
+            const std::size_t current = display_width(text);
+            return current >= width ? text : std::string(width - current, ' ') + text;
+        }
+
+        // Control characters in file names or tags must not reach the terminal.
+        std::string sanitize(const std::string& text) {
+            std::string out;
+            out.reserve(text.size());
+            for (unsigned char c : text) {
+                if (c < 0x20 || c == 0x7F) {
+                    out += '?';
+                } else {
+                    out += static_cast<char>(c);
+                }
+            }
+            return out;
+        }
+
+        void render_section(std::ostream& out, const Section& section, const Palette& p, std::size_t indent);
+
+        void render_fields(std::ostream& out, const std::vector<Field>& fields, const Palette& p, std::size_t indent) {
+            std::size_t label_width = 0;
+            for (const auto& field : fields) {
+                if (field.text_visible) {
+                    label_width = std::max(label_width, display_width(field.label));
+                }
+            }
+            const std::string spaces(indent, ' ');
+            for (const auto& field : fields) {
+                if (!field.text_visible) {
+                    continue;
+                }
+                const char* value_color = p.value;
+                if (field.key == "verify") {
+                    value_color = field.json.find("\"match\":true") != std::string::npos ? p.ok : p.error;
+                }
+                out << spaces << p.key << pad(field.label + ":", label_width + 1) << p.reset << "  " << value_color
+                    << sanitize(field.text) << p.reset << "\n";
             }
         }
 
-        void render_file_detail_text(const FileDetail& detail) {
-            std::cout << kColorKey << "Size: " << kColorValue << detail.size_human << kColorReset << "\n";
-            std::cout << kColorKey << "Checksum (SHA-256): " << kColorValue << detail.checksum << kColorReset << "\n";
-            if (detail.resolution) {
-                std::cout << kColorKey << "Resolution: " << kColorValue << *detail.resolution << kColorReset << "\n";
+        void render_items(std::ostream& out, const Section& section, const Palette& p, std::size_t indent) {
+            if (section.items.empty()) {
+                return;
             }
-            if (detail.metadata) {
-                std::cout << kColorKey << "Metadata: " << kColorValue << *detail.metadata << kColorReset << "\n";
+            const std::string spaces(indent, ' ');
+            const bool compact = std::all_of(section.items.begin(), section.items.end(), [](const Section& item) { return item.title.empty(); });
+
+            if (compact) {
+                // Table-like rows: align each column.
+                std::vector<std::size_t> widths;
+                for (const auto& item : section.items) {
+                    std::size_t column = 0;
+                    for (const auto& field : item.fields) {
+                        if (!field.text_visible) continue;
+                        if (widths.size() <= column) widths.push_back(0);
+                        widths[column] = std::max(widths[column], display_width(field.text));
+                        ++column;
+                    }
+                }
+                for (const auto& item : section.items) {
+                    out << spaces;
+                    std::size_t column = 0;
+                    for (const auto& field : item.fields) {
+                        if (!field.text_visible) continue;
+                        const bool last = column + 1 == widths.size();
+                        const std::string text = sanitize(field.text);
+                        if (column == 0) {
+                            out << p.value << pad_left(text, widths[column]) << p.reset;
+                        } else {
+                            out << (last ? text : pad(text, widths[column]));
+                        }
+                        if (!last) out << "  ";
+                        ++column;
+                    }
+                    out << "\n";
+                }
+                return;
             }
-            if (detail.duration) {
-                std::cout << kColorKey << "Duration: " << kColorValue << *detail.duration << kColorReset << "\n";
+
+            for (const auto& item : section.items) {
+                out << spaces << p.bold << item.title << p.reset << "\n";
+                render_fields(out, item.fields, p, indent + 2);
             }
         }
 
-        void render_directory_detail_text(const DirectoryDetail& detail) {
-            std::cout << kColorKey << "Total Size: " << kColorValue << detail.total_size_human << kColorReset << "\n";
-            std::cout << kColorKey << "File Count: " << kColorValue << detail.file_count << kColorReset << "\n";
-            std::cout << kColorKey << "Directory Count: " << kColorValue << detail.directory_count << kColorReset << "\n";
+        void render_section(std::ostream& out, const Section& section, const Palette& p, std::size_t indent) {
+            const std::string spaces(indent, ' ');
+            out << spaces << p.title << section.title << p.reset << "\n";
+            render_fields(out, section.fields, p, indent + 2);
+            for (const auto& child : section.children) {
+                render_section(out, child, p, indent + 2);
+            }
+            if (!section.items.empty()) {
+                if (!section.list_title.empty()) {
+                    out << std::string(indent + 2, ' ') << p.title << section.list_title << p.reset << "\n";
+                    render_items(out, section, p, indent + 4);
+                } else {
+                    render_items(out, section, p, indent + 2);
+                }
+            }
+        }
+
+        // ------------------------------------------------------------ JSON
+
+        class JsonWriter {
+        public:
+            explicit JsonWriter(bool pretty) : pretty_(pretty) {}
+
+            void begin_object() { open('{'); }
+            void end_object() { close('}'); }
+            void begin_array() { open('['); }
+            void end_array() { close(']'); }
+
+            void key(const std::string& name) {
+                separator();
+                out_ += json_string(name);
+                out_ += pretty_ ? ": " : ":";
+                after_key_ = true;
+            }
+
+            void raw(const std::string& literal) {
+                separator();
+                out_ += literal;
+            }
+
+            const std::string& str() const { return out_; }
+
+        private:
+            void separator() {
+                if (after_key_) {
+                    after_key_ = false;
+                    return;
+                }
+                if (!first_.empty()) {
+                    if (!first_.back()) out_ += ',';
+                    first_.back() = false;
+                    newline();
+                }
+            }
+
+            void newline() {
+                if (pretty_) {
+                    out_ += '\n';
+                    out_.append(first_.size() * 2, ' ');
+                }
+            }
+
+            void open(char bracket) {
+                separator();
+                out_ += bracket;
+                first_.push_back(true);
+            }
+
+            void close(char bracket) {
+                const bool empty = first_.back();
+                first_.pop_back();
+                if (!empty) newline();
+                out_ += bracket;
+            }
+
+            bool pretty_;
+            bool after_key_ = false;
+            std::vector<bool> first_;
+            std::string out_;
+        };
+
+        void write_section_body(JsonWriter& json, const Section& section) {
+            json.begin_object();
+            for (const auto& field : section.fields) {
+                json.key(field.key);
+                json.raw(field.json);
+            }
+            for (const auto& child : section.children) {
+                if (child.items.empty() || !child.fields.empty() || !child.children.empty()) {
+                    json.key(child.key);
+                    write_section_body(json, child);
+                } else {
+                    // A child that is just a list becomes a plain array.
+                    json.key(child.list_key.empty() ? child.key : child.list_key);
+                    json.begin_array();
+                    for (const auto& item : child.items) write_section_body(json, item);
+                    json.end_array();
+                }
+            }
+            if (!section.items.empty() && !section.list_key.empty() &&
+                !(section.fields.empty() && section.children.empty() && section.key.empty())) {
+                json.key(section.list_key);
+                json.begin_array();
+                for (const auto& item : section.items) write_section_body(json, item);
+                json.end_array();
+            }
+            json.end_object();
+        }
+
+        void write_report(JsonWriter& json, const Report& report) {
+            json.begin_object();
+            json.key("path");
+            json.raw(json_string(report.absolute_path.string()));
+            json.key("input");
+            json.raw(json_string(report.input_path.string()));
+            json.key("exists");
+            json.raw(report.exists ? "true" : "false");
+            json.key("type");
+            json.raw(json_string(report.error ? "Missing" : report.type));
+            if (report.error) {
+                json.key("error");
+                json.raw(json_string(*report.error));
+            }
+            json.key("isSymlink");
+            json.raw(report.is_symlink ? "true" : "false");
+            for (const auto& section : report.sections) {
+                if (section.key == "general") {
+                    continue;  // path/type/name already at top level
+                }
+                json.key(section.key);
+                write_section_body(json, section);
+            }
+            json.key("warnings");
+            json.begin_array();
+            for (const auto& warning : report.warnings) json.raw(json_string(warning));
+            json.end_array();
+            json.end_object();
         }
     }
 
-    void render_text(const FileReport& report) {
-        if (!report.target_exists && !report.symlink.is_symlink) {
-            std::cerr << kColorError << "Error: File does not exist!" << kColorReset << "\n";
+    void render_text(std::ostream& out, const Report& report, bool color) {
+        const Palette p = make_palette(color);
+        const std::string display_path = sanitize(report.absolute_path.string());
+
+        if (report.error) {
+            out << p.error << "Error: " << display_path << ": " << *report.error << p.reset << "\n";
             return;
         }
 
-        std::cout << kColorKey << "Path: " << kColorValue << report.absolute_path << kColorReset << "\n";
-        std::cout << kColorKey << "Type: " << kColorValue << report.type << kColorReset << "\n";
-        render_symlink_text(report);
-
-        if (report.permissions) {
-            std::cout << kColorKey << "Permissions: " << kColorValue << *report.permissions << kColorReset << "\n";
+        out << p.header << "── " << display_path << " " << p.reset << "\n";
+        for (const auto& section : report.sections) {
+            render_section(out, section, p, 0);
         }
-
-        if (report.ownership) {
-            std::cout << kColorKey << "Owner: " << kColorValue << report.ownership->owner << kColorReset << "\n";
-            std::cout << kColorKey << "Group: " << kColorValue << report.ownership->group << kColorReset << "\n";
-        }
-
-        if (report.timestamps) {
-            std::cout << kColorKey << "Last Access Time: " << kColorValue << report.timestamps->last_access << kColorReset << "\n";
-            std::cout << kColorKey << "Last Modify Time: " << kColorValue << report.timestamps->last_modify << kColorReset << "\n";
-            std::cout << kColorKey << "Last Change Time: " << kColorValue << report.timestamps->last_change << kColorReset << "\n";
-        }
-
-        if (report.file_detail) {
-            render_file_detail_text(*report.file_detail);
-        } else if (report.directory_detail) {
-            render_directory_detail_text(*report.directory_detail);
-        }
-
-        for (const auto& warning : report.warnings) {
-            std::cerr << kColorError << "Warning: " << warning << kColorReset << "\n";
+        if (!report.warnings.empty()) {
+            out << p.warning << "Warnings" << p.reset << "\n";
+            for (const auto& warning : report.warnings) {
+                out << "  " << p.warning << "! " << p.reset << sanitize(warning) << "\n";
+            }
         }
     }
 
-    void render_json(const FileReport& report) {
-        if (!report.target_exists && !report.symlink.is_symlink) {
-            std::ostringstream err;
-            err << "{"
-                << "\"path\":\"" << json_escape(report.absolute_path.string()) << "\","
-                << "\"error\":\"File does not exist\""
-                << "}";
-            std::cout << err.str() << "\n";
-            return;
+    std::string render_json(const Report& report, bool pretty) {
+        JsonWriter json(pretty);
+        write_report(json, report);
+        return json.str();
+    }
+
+    std::string render_json_document(const std::vector<Report>& reports, bool pretty) {
+        if (reports.size() == 1) {
+            return render_json(reports.front(), pretty);
         }
-
-        JsonBuilder json;
-        json.add_string("path", report.absolute_path.string());
-        json.add_string("type", report.type);
-        json.add_bool("isSymlink", report.symlink.is_symlink);
-        json.add_bool("targetExists", report.target_exists);
-
-        if (report.symlink.is_symlink) {
-            if (report.symlink.target) {
-                json.add_string("symlinkTarget", *report.symlink.target);
-            } else if (report.symlink.error) {
-                json.add_string("symlinkError", *report.symlink.error);
-            } else {
-                json.add_optional_string("symlinkTarget", std::nullopt);
-            }
+        JsonWriter json(pretty);
+        json.begin_array();
+        for (const auto& report : reports) {
+            write_report(json, report);
         }
-
-        if (report.permissions) {
-            json.add_string("permissions", *report.permissions);
-        }
-
-        if (report.ownership) {
-            json.add_string("owner", report.ownership->owner);
-            json.add_string("group", report.ownership->group);
-        }
-
-        if (report.timestamps) {
-            json.add_string("lastAccess", report.timestamps->last_access);
-            json.add_string("lastModify", report.timestamps->last_modify);
-            json.add_string("lastChange", report.timestamps->last_change);
-        }
-
-        if (report.file_detail) {
-            json.add_number("sizeBytes", report.file_detail->size_bytes);
-            json.add_string("size", report.file_detail->size_human);
-            json.add_string("checksumSha256", report.file_detail->checksum);
-            json.add_optional_string("resolution", report.file_detail->resolution);
-            json.add_optional_string("metadata", report.file_detail->metadata);
-            json.add_optional_string("duration", report.file_detail->duration);
-        }
-
-        if (report.directory_detail) {
-            json.add_number("totalSizeBytes", report.directory_detail->total_size_bytes);
-            json.add_string("totalSize", report.directory_detail->total_size_human);
-            json.add_number("fileCount", report.directory_detail->file_count);
-            json.add_number("directoryCount", report.directory_detail->directory_count);
-        }
-
-        json.add_array("warnings", report.warnings);
-
-        std::cout << '{' << json.str() << "}\n";
+        json.end_array();
+        return json.str();
     }
 }
