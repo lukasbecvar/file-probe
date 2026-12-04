@@ -5,8 +5,10 @@
 
 using namespace file_probe;
 
-namespace {
-    Options parse(std::vector<std::string> args) {
+namespace
+{
+    Options parse(std::vector<std::string> args)
+    {
         static std::vector<std::string> storage;
         storage = std::move(args);
         storage.insert(storage.begin(), "file-probe");
@@ -15,22 +17,25 @@ namespace {
         return parse_cli(static_cast<int>(argv.size()), argv.data());
     }
 
-    struct RunResult {
+    struct RunResult
+    {
         int exit_code = -1;
         std::string output;
     };
 
-    std::string shell_quote(const std::string& value) {
+    std::string shell_quote(const std::string& value)
+    {
         std::string out = "'";
-        for (char c : value) {
+        for (char c : value)
+        {
             if (c == '\'') out += "'\\''";
             else out += c;
         }
         return out + "'";
     }
 
-    // Runs the real binary (path injected by CMake) and captures stdout.
-    RunResult run(const std::string& args) {
+    RunResult run(const std::string& args)
+    {
         RunResult result;
 #ifdef FILE_PROBE_BINARY
         const std::string command = shell_quote(FILE_PROBE_BINARY) + " " + args + " 2>/dev/null";
@@ -48,7 +53,8 @@ namespace {
     }
 }
 
-TEST(cli_parsing_basics) {
+TEST(cli_parsing_basics)
+{
     auto basic = parse({"--json", "a", "b"});
     CHECK(basic.valid);
     CHECK(basic.json_output);
@@ -56,7 +62,6 @@ TEST(cli_parsing_basics) {
     CHECK_EQ(basic.paths.size(), 2u);
     CHECK(!basic.extended);
     CHECK(basic.content_analysis);
-
     CHECK(parse({"--pretty", "x"}).json_output);
     CHECK(parse({"--pretty", "x"}).json_pretty);
     CHECK(parse({"-e", "x"}).extended);
@@ -69,7 +74,8 @@ TEST(cli_parsing_basics) {
     CHECK(parse({"-V"}).show_version);
 }
 
-TEST(cli_hash_options) {
+TEST(cli_hash_options)
+{
     auto hashes = parse({"--hash=md5,sha1", "x"});
     CHECK(hashes.valid && hashes.hashes.md5 && hashes.hashes.sha1 && !hashes.hashes.sha256);
     CHECK(hashes.hash_explicit);
@@ -87,15 +93,17 @@ TEST(cli_hash_options) {
     CHECK(!parse({"--hash"}).valid);
 }
 
-TEST(cli_verify_option) {
+TEST(cli_verify_option)
+{
     auto verify = parse({"--verify", std::string(64, 'A'), "x"});
     CHECK(verify.valid);
-    CHECK_EQ(verify.verify.value_or(""), std::string(64, 'a'));  // normalised to lowercase
+    CHECK_EQ(verify.verify.value_or(""), std::string(64, 'a'));
     CHECK(!parse({"--verify=123", "x"}).valid);
     CHECK(!parse({"--verify"}).valid);
 }
 
-TEST(cli_numeric_options) {
+TEST(cli_numeric_options)
+{
     auto top = parse({"-n", "10", "--max-depth=3", "x"});
     CHECK(top.valid);
     CHECK_EQ(top.top_count, 10u);
@@ -107,7 +115,8 @@ TEST(cli_numeric_options) {
     CHECK(!parse({"--top"}).valid);
 }
 
-TEST(cli_color_options) {
+TEST(cli_color_options)
+{
     CHECK(parse({"x"}).color == ColorMode::Auto);
     CHECK(parse({"--no-color", "x"}).color == ColorMode::Never);
     CHECK(parse({"--color", "x"}).color == ColorMode::Always);
@@ -116,16 +125,18 @@ TEST(cli_color_options) {
     CHECK(!parse({"--color=rainbow", "x"}).valid);
 }
 
-TEST(cli_errors_and_literal_paths) {
+TEST(cli_errors_and_literal_paths)
+{
     CHECK(!parse({"--unknown", "x"}).valid);
     CHECK_CONTAINS(parse({"--unknown", "x"}).error_message, "--unknown");
     CHECK(!parse({}).valid);
-    CHECK(!parse({"--json=yes", "x"}).valid);  // flags do not take values
+    CHECK(!parse({"--json=yes", "x"}).valid);
     CHECK_EQ(parse({"--", "-weird-name"}).paths.front(), "-weird-name");
     CHECK_EQ(parse({"-"}).paths.front(), "-");
 }
 
-TEST(cli_help_and_version_text) {
+TEST(cli_help_and_version_text)
+{
     std::ostringstream help;
     print_help(help, "file-probe");
     CHECK_CONTAINS(help.str(), "--extended");
@@ -136,7 +147,8 @@ TEST(cli_help_and_version_text) {
     CHECK_CONTAINS(version.str(), FILE_PROBE_VERSION);
 }
 
-TEST(cli_end_to_end_exit_codes) {
+TEST(cli_end_to_end_exit_codes)
+{
 #ifndef FILE_PROBE_BINARY
     SKIP("binary path not provided");
 #else
@@ -154,32 +166,27 @@ TEST(cli_end_to_end_exit_codes) {
 #endif
 }
 
-TEST(cli_end_to_end_output) {
+TEST(cli_end_to_end_output)
+{
 #ifndef FILE_PROBE_BINARY
     SKIP("binary path not provided");
 #else
     const auto file = test::write_file("e2e-out.txt", "hello\n");
     const std::string quoted = shell_quote(file.string());
-
     const auto text = run(quoted);
     CHECK_CONTAINS(text.output, "General");
-    CHECK(text.output.find("\033[") == std::string::npos);  // no colours when piped
-
+    CHECK(text.output.find("\033[") == std::string::npos);
     const auto colored = run("--color=always " + quoted);
     CHECK_CONTAINS(colored.output, "\033[");
-
     const auto json = run("--json " + quoted);
     CHECK(test::is_valid_json(json.output));
     CHECK_CONTAINS(json.output, "\"type\":\"Text\"");
-
     const auto many = run("--pretty -e " + quoted + " " + quoted);
     CHECK(test::is_valid_json(many.output));
     CHECK_EQ(many.output.front(), '[');
-
     const auto usage_error = run("--json --bogus");
     CHECK(test::is_valid_json(usage_error.output));
     CHECK_CONTAINS(usage_error.output, "\"error\"");
-
     const auto missing = run("--json " + shell_quote((test::temp_dir() / "missing").string()));
     CHECK(test::is_valid_json(missing.output));
     CHECK_CONTAINS(missing.output, "\"exists\":false");

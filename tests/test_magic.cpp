@@ -2,33 +2,39 @@
 #include "file_probe/magic.hpp"
 
 using namespace file_probe;
-
-// String literal with embedded NUL bytes kept (std::string(const char*) stops at the first NUL).
 #define BIN(literal) std::string(literal, sizeof(literal) - 1)
 
-namespace {
-    std::optional<Signature> detect(const std::string& s) {
+namespace
+{
+    std::optional<Signature> detect(const std::string& s)
+    {
         return detect_signature(reinterpret_cast<const unsigned char*>(s.data()), s.size());
     }
 
-    std::string mime_of(const std::string& s) {
+    std::string mime_of(const std::string& s)
+    {
         const auto signature = detect(s);
         return signature ? signature->mime : "<none>";
     }
 
-    std::string at_offset(std::size_t offset, const std::string& magic, std::size_t total = 0) {
+    std::string at_offset(std::size_t offset, const std::string& magic, std::size_t total = 0)
+    {
         std::string data(std::max(total, offset + magic.size()), '\0');
         data.replace(offset, magic.size(), magic);
         return data;
     }
 }
 
-TEST(signature_detection_table) {
-    struct Case {
+TEST(signature_detection_table)
+{
+    struct Case
+    {
         std::string data;
         std::string mime;
     };
-    const std::vector<Case> cases = {
+    
+    const std::vector<Case> cases =
+    {
         {std::string("\x89PNG\r\n\x1A\n\0\0", 10), "image/png"},
         {BIN("\xFF\xD8\xFF\xE0"), "image/jpeg"},
         {BIN("GIF89a...."), "image/gif"},
@@ -82,12 +88,14 @@ TEST(signature_detection_table) {
         {BIN("#!/bin/bash\necho hi\n"), "text/x-shellscript"},
         {BIN("#!/usr/bin/env -S node --flag\n"), "text/javascript"},
     };
-    for (const auto& c : cases) {
+    for (const auto& c : cases)
+    {
         CHECK_EQ(mime_of(c.data), c.mime);
     }
 }
 
-TEST(signature_zip_family) {
+TEST(signature_zip_family)
+{
     const std::string local = std::string("PK\x03\x04", 4) + std::string(26, '\0');
     CHECK_EQ(detect(local + "word/document.xml")->category, "Document");
     CHECK_CONTAINS(detect(local + "xl/workbook.xml")->mime, "spreadsheetml");
@@ -99,25 +107,27 @@ TEST(signature_zip_family) {
     CHECK_EQ(detect(local + "plain.txt")->mime, "application/zip");
 }
 
-TEST(signature_script_interpreter) {
+TEST(signature_script_interpreter)
+{
     CHECK_EQ(detect("#!/usr/bin/env python3\nprint(1)\n")->description, "Script (python3)");
     CHECK_EQ(detect("#!/usr/bin/python3 -u\n")->mime, "text/x-python");
     CHECK_EQ(detect("#!/bin/sh\n")->description, "Script (sh)");
     CHECK_EQ(detect("#!\n")->description, "Script (unknown)");
 }
 
-TEST(signature_no_false_positives) {
+TEST(signature_no_false_positives)
+{
     CHECK(!detect(""));
     CHECK(!detect("just some text"));
     CHECK(!detect("BM is not a bitmap without a header"));
     CHECK(!detect("{\"json\": true}"));
     CHECK(!detect("P9 not netpbm"));
-    // Truncated magic must not read past the buffer.
     CHECK(!detect("\x89PN"));
-    CHECK_EQ(mime_of("RIFF"), "application/x-riff");  // generic container, not a guess
+    CHECK_EQ(mime_of("RIFF"), "application/x-riff");
 }
 
-TEST(extension_mismatch) {
+TEST(extension_mismatch)
+{
     const Signature png {"image/png", "PNG image", "Image", {".png"}};
     CHECK(extension_matches(png, "photo.png"));
     CHECK(extension_matches(png, "photo.PNG"));
@@ -127,7 +137,8 @@ TEST(extension_mismatch) {
     CHECK(extension_matches(script, "anything.xyz"));
 }
 
-TEST(extension_lookup) {
+TEST(extension_lookup)
+{
     CHECK_EQ(lookup_extension("main.cpp")->category, "Text");
     CHECK_EQ(lookup_extension("movie.MKV")->category, "Video");
     CHECK_EQ(lookup_extension("song.flac")->mime, "audio/flac");

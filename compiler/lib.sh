@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared output helpers for build.sh / clean.sh (sourced, not executed).
+# shared output helpers for build.sh / clean.sh
 
 if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-}" != "dumb" ]]; then
     C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_DIM=$'\033[2m'

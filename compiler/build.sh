@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds file-probe. The final binary is written to <project>/build/.
+# Builds file-probe. The final binary is written to build/
 #
 # Usage: compiler/build.sh [options]
 #   (default)     build inside Docker (compiler/Dockerfile) -> build/file-probe
@@ -12,13 +12,12 @@
 #   --install     install build/file-probe to /usr/local/bin afterwards (uses sudo)
 #   -v, --verbose show the full compiler / Docker output
 #
-# Environment: FILE_PROBE_VERSION=2.1.0 overrides the version (release builds set it from the tag).
+# Environment: FILE_PROBE_VERSION=2.1.0 overrides the version (release builds set it from the tag)
 set -uo pipefail
 
 COMPILER_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(dirname "$COMPILER_DIR")"
 OUT_DIR="$ROOT_DIR/build"
-# shellcheck source=lib.sh
 . "$COMPILER_DIR/lib.sh"
 
 mode="docker"
@@ -61,10 +60,9 @@ if [[ -n "${FILE_PROBE_VERSION:-}" ]]; then
     fi
 fi
 
-# Match the host's Ubuntu release so the binary links against the same FFmpeg libraries.
+# match the host ubuntu release so the binary links against the same ffmpeg libraries
 ubuntu_version="26.04"
 if [[ -r /etc/os-release ]]; then
-    # shellcheck disable=SC1091
     . /etc/os-release
     if [[ "${ID:-}" == "ubuntu" && -n "${VERSION_ID:-}" ]]; then
         ubuntu_version="$VERSION_ID"
@@ -84,7 +82,6 @@ detail "Tests" "$( [[ $tests == ON ]] && echo "${C_GREEN}on${C_RESET}" || echo "
 echo
 
 mkdir -p "$OUT_DIR"
-
 if [[ "$mode" == "docker" || "$mode" == "static" ]]; then
     if ! command -v docker >/dev/null 2>&1; then
         fail "Docker is not installed. Use --local to build with CMake on this machine."
@@ -128,7 +125,6 @@ else
     generator=()
     command -v ninja >/dev/null 2>&1 && generator=(-G Ninja)
     cmake_dir="$OUT_DIR/cmake"
-
     [[ "$tests" == "ON" ]] && STEP_TOTAL=$((3 + install + 1)) || STEP_TOTAL=$((3 + install))
     run_step "Configuring CMake" cmake -S "$COMPILER_DIR" -B "$cmake_dir" "${generator[@]}" \
         -DCMAKE_BUILD_TYPE="$build_type" \
@@ -145,12 +141,11 @@ else
 fi
 
 chmod +x "$binary"
-
 if [[ "$install" -eq 1 ]]; then
     run_step "Installing to /usr/local/bin" sudo install -Dm755 "$binary" /usr/local/bin/file-probe
 fi
 
-# ------------------------------------------------------------------ summary
+# summary
 echo
 size="$(stat -c %s "$binary")"
 detail "Binary" "${C_BOLD}$binary${C_RESET} ${C_DIM}($(human_size "$size"))${C_RESET}"

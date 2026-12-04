@@ -12,9 +12,7 @@ set -uo pipefail
 
 COMPILER_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(dirname "$COMPILER_DIR")"
-# shellcheck source=lib.sh
 . "$COMPILER_DIR/lib.sh"
-
 build_type="Release"
 sanitize="OFF"
 no_ffmpeg="OFF"
@@ -57,7 +55,6 @@ run_step "Configuring CMake" cmake -S "$COMPILER_DIR" -B "$cmake_dir" "${generat
 run_step "Compiling tests" cmake --build "$cmake_dir" --parallel
 
 runner="$cmake_dir/file-probe-tests"
-
 if [[ "$list_only" -eq 1 ]]; then
     echo
     current=""
@@ -76,17 +73,17 @@ echo
 echo "  ${C_BOLD}Running tests${C_RESET}"
 echo
 
-# ------------------------------------------------------------------ pretty-print runner output
+# pretty-print runner output
 group=""
 group_ok=0
 group_fail=0
 group_skip=0
 group_details=()
-pending_details=()  # failure details are printed by the runner before the test name
+pending_details=()
 skip_reason=""
 summary=""
 timeout_line=""
-runner_exit=1  # replaced by the runner's real exit code (last line of its output)
+runner_exit=1
 
 flush_group() {
     [[ -z "$group" ]] && return
@@ -158,7 +155,7 @@ if [[ -n "$timeout_line" ]]; then
     fail "${timeout_line#*TIMEOUT: }"
 fi
 
-# ------------------------------------------------------------------ CLI smoke tests (ctest)
+# CLI smoke tests (ctest)
 cli_status=0
 if [[ ${#filters[@]} -eq 0 ]]; then
     echo
@@ -169,7 +166,7 @@ if [[ ${#filters[@]} -eq 0 ]]; then
     fi
 fi
 
-# ------------------------------------------------------------------ summary
+# summary
 echo
 tests_run="$(sed -n 's/^\([0-9]*\) tests.*/\1/p' <<<"$summary")"
 checks="$(sed -n 's/.* \([0-9]*\) checks.*/\1/p' <<<"$summary")"

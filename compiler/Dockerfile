@@ -4,10 +4,8 @@
 # Use compiler/build.sh, or directly (from the project root):
 #   docker buildx build -f compiler/Dockerfile --target export --output type=local,dest=build .
 #
-# The Ubuntu version should match the machine that runs the binary, because it is
-# dynamically linked against that distribution's FFmpeg libraries.
+# The Ubuntu version should match the machine that runs the binary, because it is dynamically linked against that distribution's FFmpeg libraries.
 ARG UBUNTU_VERSION=26.04
-
 FROM ubuntu:${UBUNTU_VERSION} AS builder
 
 ARG DEBIAN_FRONTEND=noninteractive
@@ -37,6 +35,6 @@ RUN cmake -S compiler -B /build -G Ninja \
  && if [ "${BUILD_TYPE}" = "Release" ]; then strip_flag="--strip"; fi \
  && cmake --install /build --prefix /out ${strip_flag:-}
 
-# Only the binary ends up in the exported directory.
+# only the binary ends up in the exported directory
 FROM scratch AS export
 COPY --from=builder /out/bin/file-probe /file-probe

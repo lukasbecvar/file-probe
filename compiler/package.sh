@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds, tests and packages file-probe as .deb or .rpm for the system it runs on.
-# Packages are written to <project>/build/packages/. Used by the release workflows.
+# Packages are written to build/packages/. Used by the release workflows.
 #
 # Usage: compiler/package.sh <deb|rpm> [version]
 #   version   e.g. 2.1.0 or v2.1.0 (default: version from CMakeLists.txt)
@@ -8,7 +8,6 @@ set -uo pipefail
 
 COMPILER_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(dirname "$COMPILER_DIR")"
-# shellcheck source=lib.sh
 . "$COMPILER_DIR/lib.sh"
 
 format="${1:-}"
@@ -22,7 +21,7 @@ fi
 if [[ -z "$version" ]]; then
     version="$(sed -n 's/^project(file-probe VERSION \([0-9.]*\).*/\1/p' "$COMPILER_DIR/CMakeLists.txt")"
 fi
-# "v2.1.0-rc1" -> "2.1.0~rc1" (valid for both dpkg and rpm, sorts before 2.1.0)
+
 version="${version#v}"
 version="${version//-/\~}"
 if [[ ! "$version" =~ ^[0-9][0-9A-Za-z.+~]*$ ]]; then
@@ -32,7 +31,6 @@ fi
 
 distro="unknown"
 if [[ -r /etc/os-release ]]; then
-    # shellcheck disable=SC1091
     . /etc/os-release
     distro="${ID:-unknown}${VERSION_ID:+$VERSION_ID}"
 fi
@@ -67,8 +65,6 @@ echo
 for package in "${packages[@]}"; do
     name="$(basename "$package")"
     if [[ "$format" == "deb" ]]; then
-        # file-probe_2.1.0_amd64.deb -> file-probe_2.1.0_ubuntu24.04_amd64.deb
-        # (dependencies are tied to the distribution release it was built on)
         name="${name%_*}_${distro}_${name##*_}"
     fi
     mv "$package" "$out_dir/$name"

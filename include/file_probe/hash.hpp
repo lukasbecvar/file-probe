@@ -8,7 +8,10 @@
 
 namespace file_probe
 {
-    enum class HashAlgorithm { Md5, Sha1, Sha256 };
+    enum class HashAlgorithm
+    {
+        Md5, Sha1, Sha256
+    };
 
     struct HashResult
     {

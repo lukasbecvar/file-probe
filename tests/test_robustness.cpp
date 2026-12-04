@@ -1,6 +1,3 @@
-// Feeds randomly corrupted files with real format signatures through the whole pipeline.
-// Most valuable in the sanitizer build (compiler/build.sh --local --debug), where any
-// out-of-bounds read in a parser is reported.
 #include "framework.hpp"
 #include "file_probe/render.hpp"
 #include "file_probe/formats.hpp"
@@ -9,10 +6,13 @@
 
 using namespace file_probe;
 
-namespace {
-    struct Rng {
+namespace
+{
+    struct Rng
+    {
         std::uint64_t state;
-        std::uint64_t next() {
+        std::uint64_t next()
+        {
             state ^= state << 13;
             state ^= state >> 7;
             state ^= state << 17;
@@ -21,8 +21,10 @@ namespace {
         std::size_t below(std::size_t limit) { return limit == 0 ? 0 : static_cast<std::size_t>(next() % limit); }
     };
 
-    const std::vector<std::pair<std::size_t, std::string>>& prefixes() {
-        static const std::vector<std::pair<std::size_t, std::string>> list = {
+    const std::vector<std::pair<std::size_t, std::string>>& prefixes()
+    {
+        static const std::vector<std::pair<std::size_t, std::string>> list =
+        {
             {0, std::string("\x89PNG\r\n\x1A\n", 8)},
             {0, std::string("\xFF\xD8\xFF\xE1\x00\x40" "Exif\0\0II*\0\x08\0\0\0", 20)},
             {0, std::string("II*\0\x08\0\0\0", 8)},
@@ -49,24 +51,28 @@ namespace {
         return list;
     }
 
-    std::string corrupted_file(Rng& rng, const std::pair<std::size_t, std::string>& prefix) {
+    std::string corrupted_file(Rng& rng, const std::pair<std::size_t, std::string>& prefix)
+    {
         const std::size_t size = prefix.first + prefix.second.size() + rng.below(6000);
         std::string data(size, '\0');
-        const bool mostly_zero = rng.below(3) == 0;  // zeros hit "valid but empty" code paths
+        const bool mostly_zero = rng.below(3) == 0;
         for (auto& c : data) c = mostly_zero && rng.below(8) ? '\0' : static_cast<char>(rng.next() & 0xFF);
         data.replace(prefix.first, prefix.second.size(), prefix.second);
         return data;
     }
 }
 
-TEST(random_corrupted_files_full_pipeline) {
+TEST(random_corrupted_files_full_pipeline)
+{
     Rng rng {0x9E3779B97F4A7C15ULL};
     Options options;
     options.extended = true;
     options.hashes = HashSelection {true, true, true};
     int files = 0;
-    for (const auto& prefix : prefixes()) {
-        for (int round = 0; round < 12; ++round) {
+    for (const auto& prefix : prefixes())
+    {
+        for (int round = 0; round < 12; ++round)
+        {
             const auto path = test::write_file("fuzz/case-" + std::to_string(files++) + ".bin", corrupted_file(rng, prefix));
             const auto report = collect_report(path, options);
             CHECK(report.exists);
@@ -80,9 +86,11 @@ TEST(random_corrupted_files_full_pipeline) {
     CHECK(files > 200);
 }
 
-TEST(random_inputs_direct_parsers) {
+TEST(random_inputs_direct_parsers)
+{
     Rng rng {42};
-    for (int round = 0; round < 300; ++round) {
+    for (int round = 0; round < 300; ++round)
+    {
         std::vector<unsigned char> data(rng.below(512) + 8);
         for (auto& b : data) b = static_cast<unsigned char>(rng.next());
         data[0] = round % 2 ? 'I' : 'M';
@@ -90,10 +98,11 @@ TEST(random_inputs_direct_parsers) {
         data[2] = round % 2 ? 42 : 0;
         data[3] = round % 2 ? 0 : 42;
         (void)parse_tiff_exif(data.data(), data.size());
-        (void)parse_tiff_exif(data.data(), round % 9);  // truncated buffers
+        (void)parse_tiff_exif(data.data(), round % 9);
     }
     std::vector<std::string> warnings;
-    for (int round = 0; round < 60; ++round) {
+    for (int round = 0; round < 60; ++round)
+    {
         const auto& prefix = prefixes()[static_cast<std::size_t>(round) % prefixes().size()];
         const auto path = test::write_file("fuzz/parser-" + std::to_string(round), corrupted_file(rng, prefix));
         (void)inspect_zip(path, warnings);
@@ -104,18 +113,20 @@ TEST(random_inputs_direct_parsers) {
         (void)probe_image(path);
         (void)read_exif(path);
     }
-    CHECK(true);  // reaching this point without crashing is the test
+    CHECK(true);
 }
 
-TEST(truncated_prefixes) {
-    // Every prefix cut at every length: parsers must handle files shorter than their headers.
+TEST(truncated_prefixes)
+{
     Options options;
     options.extended = true;
     options.hashes = HashSelection {false, false, false};
     int count = 0;
-    for (const auto& prefix : prefixes()) {
+    for (const auto& prefix : prefixes())
+    {
         const std::string full = std::string(prefix.first, '\0') + prefix.second;
-        for (std::size_t length = 1; length <= full.size(); length += (length < 16 ? 1 : 37)) {
+        for (std::size_t length = 1; length <= full.size(); length += (length < 16 ? 1 : 37))
+        {
             const auto path = test::write_file("fuzz/trunc-" + std::to_string(count++), full.substr(0, length));
             CHECK(test::is_valid_json(render_json(collect_report(path, options), false)));
         }

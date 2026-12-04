@@ -1,7 +1,6 @@
 name: build-rpm
 
-# Builds .rpm packages when a GitHub release is published and attaches them to the release.
-# Each package is built inside the target distribution so its FFmpeg dependencies match.
+# builds .rpm packages when a github release is published and attaches them to the release
 on:
   release:
     types: [ published ]
@@ -22,26 +21,20 @@ jobs:
     steps:
       - name: Install build dependencies
         run: |
-          dnf install -y git gcc-c++ cmake ninja-build pkgconf-pkg-config rpm-build findutils file \
-            ffmpeg-free-devel
-
+          dnf install -y git gcc-c++ cmake ninja-build pkgconf-pkg-config rpm-build findutils file ffmpeg-free-devel
       - uses: actions/checkout@v4
-
       - name: Build, test and package
         run: compiler/package.sh rpm "${{ github.event.release.tag_name }}"
-
       - name: Checksums
         run: |
           cd build/packages
           for f in *.rpm; do sha256sum "$f" > "$f.sha256"; done
           ls -la
-
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: rpm-${{ strategy.job-index }}
           path: build/packages/*
-
       - name: Attach to release
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2

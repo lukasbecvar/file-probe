@@ -1,6 +1,6 @@
 name: tests
 
-# Runs the test suite on every push to any branch and on pull requests.
+# runs test suite on every push to any branch and pull requests
 on:
   push:
     branches: [ "**" ]
@@ -23,13 +23,10 @@ jobs:
             args: "--no-ffmpeg"
     steps:
       - uses: actions/checkout@v4
-
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends g++ cmake ninja-build pkg-config \
-            libavformat-dev libavcodec-dev libavutil-dev
-
+          sudo apt-get install -y --no-install-recommends g++ cmake ninja-build pkg-config libavformat-dev libavcodec-dev libavutil-dev
       - name: Run tests
         run: compiler/test.sh --verbose ${{ matrix.args }}
 

@@ -9,9 +9,10 @@
 
 namespace file_probe
 {
-    struct MediaStream {
+    struct MediaStream
+    {
         int index = 0;
-        std::string kind;  // video, audio, subtitle, data, attachment, cover art
+        std::string kind;
         std::string codec;
         std::string codec_long;
         std::optional<std::string> profile;
@@ -19,19 +20,18 @@ namespace file_probe
         std::optional<std::string> title;
         bool is_default = false;
         std::int64_t bit_rate = 0;
-        // video
         int width = 0;
         int height = 0;
         double frame_rate = 0.0;
         std::optional<std::string> pixel_format;
-        // audio
         int sample_rate = 0;
         int channels = 0;
         std::optional<std::string> channel_layout;
         std::optional<std::string> sample_format;
     };
 
-    struct MediaInfo {
+    struct MediaInfo
+    {
         std::string format;
         std::string format_long;
         std::optional<double> duration_seconds;

@@ -4,16 +4,13 @@
 # no libraries needed. Use compiler/build.sh --static, or directly (from the project root):
 #   docker buildx build -f compiler/Dockerfile.static --target export --output type=local,dest=build .
 ARG ALPINE_VERSION=3.22
-
 FROM alpine:${ALPINE_VERSION} AS ffmpeg
 
 ARG FFMPEG_VERSION=8.0.1
 ARG FFMPEG_SHA256=05ee0b03119b45c0bdb4df654b96802e909e0a752f72e4fe3794f487229e5a41
-
 RUN apk add --no-cache build-base pkgconf nasm curl xz
 
-# Only what file-probe needs: demuxers, parsers and decoders for stream probing.
-# No programs, devices, filters, network or external libraries.
+# only what file-probe needs: demuxers, parsers and decoders for stream probing
 RUN curl -fsSL "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" -o /tmp/ffmpeg.tar.xz \
  && echo "${FFMPEG_SHA256}  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
  && mkdir /tmp/ffmpeg && tar -xJf /tmp/ffmpeg.tar.xz -C /tmp/ffmpeg --strip-components=1 \
@@ -32,7 +29,6 @@ RUN curl -fsSL "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" -o 
  && rm -rf /tmp/ffmpeg /tmp/ffmpeg.tar.xz
 
 FROM ffmpeg AS builder
-
 RUN apk add --no-cache cmake ninja
 
 WORKDIR /src
@@ -40,7 +36,6 @@ COPY . .
 
 ARG FILE_PROBE_VERSION=
 ARG RUN_TESTS=ON
-
 ENV PKG_CONFIG_PATH=/opt/ffmpeg/lib/pkgconfig
 RUN cmake -S compiler -B /build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \

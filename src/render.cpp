@@ -2,10 +2,12 @@
 #include "file_probe/utils.hpp"
 #include "file_probe/render.hpp"
 
-namespace file_probe {
-
-    namespace {
-        struct Palette {
+namespace file_probe
+{
+    namespace
+    {
+        struct Palette
+        {
             const char* reset = "";
             const char* bold = "";
             const char* header = "";
@@ -18,9 +20,11 @@ namespace file_probe {
             const char* ok = "";
         };
 
-        Palette make_palette(bool color) {
+        Palette make_palette(bool color)
+        {
             Palette palette;
-            if (color) {
+            if (color)
+            {
                 palette.reset = "\033[0m";
                 palette.bold = "\033[1m";
                 palette.header = "\033[1;36m";
@@ -35,35 +39,43 @@ namespace file_probe {
             return palette;
         }
 
-        // Display width in terminal columns (UTF-8 aware, ignores combining marks roughly).
-        std::size_t display_width(const std::string& text) {
+        std::size_t display_width(const std::string& text)
+        {
             std::size_t width = 0;
-            for (unsigned char c : text) {
-                if ((c & 0xC0) != 0x80) {
+            for (unsigned char c : text)
+            {
+                if ((c & 0xC0) != 0x80)
+                {
                     ++width;
                 }
             }
             return width;
         }
 
-        std::string pad(const std::string& text, std::size_t width) {
+        std::string pad(const std::string& text, std::size_t width)
+        {
             const std::size_t current = display_width(text);
             return current >= width ? text : text + std::string(width - current, ' ');
         }
 
-        std::string pad_left(const std::string& text, std::size_t width) {
+        std::string pad_left(const std::string& text, std::size_t width)
+        {
             const std::size_t current = display_width(text);
             return current >= width ? text : std::string(width - current, ' ') + text;
         }
 
-        // Control characters in file names or tags must not reach the terminal.
-        std::string sanitize(const std::string& text) {
+        std::string sanitize(const std::string& text)
+        {
             std::string out;
             out.reserve(text.size());
-            for (unsigned char c : text) {
-                if (c < 0x20 || c == 0x7F) {
+            for (unsigned char c : text)
+            {
+                if (c < 0x20 || c == 0x7F)
+                {
                     out += '?';
-                } else {
+                }
+                else
+                {
                     out += static_cast<char>(c);
                 }
             }
@@ -71,57 +83,70 @@ namespace file_probe {
         }
 
         void render_section(std::ostream& out, const Section& section, const Palette& p, std::size_t indent);
-
-        void render_fields(std::ostream& out, const std::vector<Field>& fields, const Palette& p, std::size_t indent) {
+        void render_fields(std::ostream& out, const std::vector<Field>& fields, const Palette& p, std::size_t indent)
+        {
             std::size_t label_width = 0;
-            for (const auto& field : fields) {
-                if (field.text_visible) {
+            for (const auto& field : fields)
+            {
+                if (field.text_visible)
+                {
                     label_width = std::max(label_width, display_width(field.label));
                 }
             }
             const std::string spaces(indent, ' ');
-            for (const auto& field : fields) {
-                if (!field.text_visible) {
+            for (const auto& field : fields)
+            {
+                if (!field.text_visible)
+                {
                     continue;
                 }
                 const char* value_color = p.value;
-                if (field.key == "verify") {
+                if (field.key == "verify")
+                {
                     value_color = field.json.find("\"match\":true") != std::string::npos ? p.ok : p.error;
                 }
-                out << spaces << p.key << pad(field.label + ":", label_width + 1) << p.reset << "  " << value_color
-                    << sanitize(field.text) << p.reset << "\n";
+                out << spaces << p.key << pad(field.label + ":", label_width + 1) << p.reset << "  " << value_color << sanitize(field.text) << p.reset << "\n";
             }
         }
 
-        void render_items(std::ostream& out, const Section& section, const Palette& p, std::size_t indent) {
-            if (section.items.empty()) {
+        void render_items(std::ostream& out, const Section& section, const Palette& p, std::size_t indent)
+        {
+            if (section.items.empty())
+            {
                 return;
             }
             const std::string spaces(indent, ' ');
             const bool compact = std::all_of(section.items.begin(), section.items.end(), [](const Section& item) { return item.title.empty(); });
 
-            if (compact) {
-                // Table-like rows: align each column.
+            if (compact)
+            {
                 std::vector<std::size_t> widths;
-                for (const auto& item : section.items) {
+                for (const auto& item : section.items)
+                {
                     std::size_t column = 0;
-                    for (const auto& field : item.fields) {
+                    for (const auto& field : item.fields)
+                    {
                         if (!field.text_visible) continue;
                         if (widths.size() <= column) widths.push_back(0);
                         widths[column] = std::max(widths[column], display_width(field.text));
                         ++column;
                     }
                 }
-                for (const auto& item : section.items) {
+                for (const auto& item : section.items)
+                {
                     out << spaces;
                     std::size_t column = 0;
-                    for (const auto& field : item.fields) {
+                    for (const auto& field : item.fields)
+                    {
                         if (!field.text_visible) continue;
                         const bool last = column + 1 == widths.size();
                         const std::string text = sanitize(field.text);
-                        if (column == 0) {
+                        if (column == 0)
+                        {
                             out << p.value << pad_left(text, widths[column]) << p.reset;
-                        } else {
+                        }
+                        else
+                        {
                             out << (last ? text : pad(text, widths[column]));
                         }
                         if (!last) out << "  ";
@@ -132,113 +157,132 @@ namespace file_probe {
                 return;
             }
 
-            for (const auto& item : section.items) {
+            for (const auto& item : section.items)
+            {
                 out << spaces << p.bold << item.title << p.reset << "\n";
                 render_fields(out, item.fields, p, indent + 2);
             }
         }
 
-        void render_section(std::ostream& out, const Section& section, const Palette& p, std::size_t indent) {
+        void render_section(std::ostream& out, const Section& section, const Palette& p, std::size_t indent)
+        {
             const std::string spaces(indent, ' ');
             out << spaces << p.title << section.title << p.reset << "\n";
             render_fields(out, section.fields, p, indent + 2);
-            for (const auto& child : section.children) {
+            for (const auto& child : section.children)
+            {
                 render_section(out, child, p, indent + 2);
             }
-            if (!section.items.empty()) {
-                if (!section.list_title.empty()) {
+            if (!section.items.empty())
+            {
+                if (!section.list_title.empty())
+                {
                     out << std::string(indent + 2, ' ') << p.title << section.list_title << p.reset << "\n";
                     render_items(out, section, p, indent + 4);
-                } else {
+                }
+                else
+                {
                     render_items(out, section, p, indent + 2);
                 }
             }
         }
 
-        // ------------------------------------------------------------ JSON
+        class JsonWriter
+        {
+            public:
+                explicit JsonWriter(bool pretty) : pretty_(pretty) {}
+                void begin_object() { open('{'); }
+                void end_object() { close('}'); }
+                void begin_array() { open('['); }
+                void end_array() { close(']'); }
 
-        class JsonWriter {
-        public:
-            explicit JsonWriter(bool pretty) : pretty_(pretty) {}
-
-            void begin_object() { open('{'); }
-            void end_object() { close('}'); }
-            void begin_array() { open('['); }
-            void end_array() { close(']'); }
-
-            void key(const std::string& name) {
-                separator();
-                out_ += json_string(name);
-                out_ += pretty_ ? ": " : ":";
-                after_key_ = true;
-            }
-
-            void raw(const std::string& literal) {
-                separator();
-                out_ += literal;
-            }
-
-            const std::string& str() const { return out_; }
-
-        private:
-            void separator() {
-                if (after_key_) {
-                    after_key_ = false;
-                    return;
+                void key(const std::string& name)
+                {
+                    separator();
+                    out_ += json_string(name);
+                    out_ += pretty_ ? ": " : ":";
+                    after_key_ = true;
                 }
-                if (!first_.empty()) {
-                    if (!first_.back()) out_ += ',';
-                    first_.back() = false;
-                    newline();
+
+                void raw(const std::string& literal)
+                {
+                    separator();
+                    out_ += literal;
                 }
-            }
 
-            void newline() {
-                if (pretty_) {
-                    out_ += '\n';
-                    out_.append(first_.size() * 2, ' ');
+                const std::string& str() const { return out_; }
+
+            private:
+                void separator()
+                {
+                    if (after_key_)
+                    {
+                        after_key_ = false;
+                        return;
+                    }
+                    if (!first_.empty())
+                    {
+                        if (!first_.back()) out_ += ',';
+                        first_.back() = false;
+                        newline();
+                    }
                 }
-            }
 
-            void open(char bracket) {
-                separator();
-                out_ += bracket;
-                first_.push_back(true);
-            }
+                void newline()
+                {
+                    if (pretty_)
+                    {
+                        out_ += '\n';
+                        out_.append(first_.size() * 2, ' ');
+                    }
+                }
 
-            void close(char bracket) {
-                const bool empty = first_.back();
-                first_.pop_back();
-                if (!empty) newline();
-                out_ += bracket;
-            }
+                void open(char bracket)
+                {
+                    separator();
+                    out_ += bracket;
+                    first_.push_back(true);
+                }
 
-            bool pretty_;
-            bool after_key_ = false;
-            std::vector<bool> first_;
-            std::string out_;
+                void close(char bracket)
+                {
+                    const bool empty = first_.back();
+                    first_.pop_back();
+                    if (!empty) newline();
+                    out_ += bracket;
+                }
+
+                bool pretty_;
+                bool after_key_ = false;
+                std::vector<bool> first_;
+                std::string out_;
         };
 
-        void write_section_body(JsonWriter& json, const Section& section) {
+        void write_section_body(JsonWriter& json, const Section& section)
+        {
             json.begin_object();
-            for (const auto& field : section.fields) {
+            for (const auto& field : section.fields)
+            {
                 json.key(field.key);
                 json.raw(field.json);
             }
-            for (const auto& child : section.children) {
-                if (child.items.empty() || !child.fields.empty() || !child.children.empty()) {
+            for (const auto& child : section.children)
+            {
+                if (child.items.empty() || !child.fields.empty() || !child.children.empty())
+                {
                     json.key(child.key);
                     write_section_body(json, child);
-                } else {
-                    // A child that is just a list becomes a plain array.
+                }
+                else
+                {
                     json.key(child.list_key.empty() ? child.key : child.list_key);
                     json.begin_array();
                     for (const auto& item : child.items) write_section_body(json, item);
                     json.end_array();
                 }
             }
-            if (!section.items.empty() && !section.list_key.empty() &&
-                !(section.fields.empty() && section.children.empty() && section.key.empty())) {
+            if (!section.items.empty() && !section.list_key.empty() && !(section.fields.empty() && section.children.empty() && section.key.empty()))
+            {
                 json.key(section.list_key);
                 json.begin_array();
                 for (const auto& item : section.items) write_section_body(json, item);
@@ -247,7 +291,8 @@ namespace file_probe {
             json.end_object();
         }
 
-        void write_report(JsonWriter& json, const Report& report) {
+        void write_report(JsonWriter& json, const Report& report)
+        {
             json.begin_object();
             json.key("path");
             json.raw(json_string(report.absolute_path.string()));
@@ -257,15 +302,18 @@ namespace file_probe {
             json.raw(report.exists ? "true" : "false");
             json.key("type");
             json.raw(json_string(report.error ? "Missing" : report.type));
-            if (report.error) {
+            if (report.error)
+            {
                 json.key("error");
                 json.raw(json_string(*report.error));
             }
             json.key("isSymlink");
             json.raw(report.is_symlink ? "true" : "false");
-            for (const auto& section : report.sections) {
-                if (section.key == "general") {
-                    continue;  // path/type/name already at top level
+            for (const auto& section : report.sections)
+            {
+                if (section.key == "general")
+                {
+                    continue;
                 }
                 json.key(section.key);
                 write_section_body(json, section);
@@ -278,40 +326,49 @@ namespace file_probe {
         }
     }
 
-    void render_text(std::ostream& out, const Report& report, bool color) {
+    void render_text(std::ostream& out, const Report& report, bool color)
+    {
         const Palette p = make_palette(color);
         const std::string display_path = sanitize(report.absolute_path.string());
 
-        if (report.error) {
+        if (report.error)
+        {
             out << p.error << "Error: " << display_path << ": " << *report.error << p.reset << "\n";
             return;
         }
 
         out << p.header << "── " << display_path << " " << p.reset << "\n";
-        for (const auto& section : report.sections) {
+        for (const auto& section : report.sections)
+        {
             render_section(out, section, p, 0);
         }
-        if (!report.warnings.empty()) {
+        if (!report.warnings.empty())
+        {
             out << p.warning << "Warnings" << p.reset << "\n";
-            for (const auto& warning : report.warnings) {
+            for (const auto& warning : report.warnings)
+            {
                 out << "  " << p.warning << "! " << p.reset << sanitize(warning) << "\n";
             }
         }
     }
 
-    std::string render_json(const Report& report, bool pretty) {
+    std::string render_json(const Report& report, bool pretty)
+    {
         JsonWriter json(pretty);
         write_report(json, report);
         return json.str();
     }
 
-    std::string render_json_document(const std::vector<Report>& reports, bool pretty) {
-        if (reports.size() == 1) {
+    std::string render_json_document(const std::vector<Report>& reports, bool pretty)
+    {
+        if (reports.size() == 1)
+        {
             return render_json(reports.front(), pretty);
         }
         JsonWriter json(pretty);
         json.begin_array();
-        for (const auto& report : reports) {
+        for (const auto& report : reports)
+        {
             write_report(json, report);
         }
         json.end_array();

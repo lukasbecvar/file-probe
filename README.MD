@@ -21,10 +21,8 @@ Command-line utility that shows detailed information about files and directories
 ```bash
 file-probe [options] <path>...
 ```
-
 By default a short overview is printed (general info, content type and size, permissions, your access,
 modification/creation time and allocated size). Use `-e` / `--extended` for everything else.
-
 | Option | Description |
 |---|---|
 | `-e`, `--extended` | Show all details: checksums, content analysis, full filesystem info, directory scan |
@@ -38,7 +36,6 @@ modification/creation time and allocated size). Use `-e` / `--extended` for ever
 | `-d`, `--max-depth=N` | Limit directory recursion |
 | `--no-content` | Skip content analysis (text stats, media, EXIF, archives) |
 | `-V`, `--version` | Show the version |
-
 Exit status: `0` success, `1` a path does not exist or verification failed, `2` usage error.
 
 ### Examples
@@ -98,7 +95,6 @@ The suite (`tests/`, ~100 tests) covers hashes against reference vectors, UTF-8/
 magic-byte detection, image/EXIF, ZIP/tar/gzip/PDF/ELF parsers, FFmpeg probing, the collector,
 directory scanning, text/JSON rendering (JSON is validated), the CLI end to end (exit codes, output)
 and randomly corrupted files fed through every parser. The `tests` workflow runs it on every push.
-
 `./build.sh`, `./clean.sh` and `./test.sh` in the project root are shortcuts for the scripts in `compiler/`.
 
 ### Packages
@@ -111,7 +107,6 @@ Publishing a GitHub release runs three workflows that attach files to the releas
 - **build-binary** – fully static `file-probe-<version>-linux-x86_64` (works on any 64-bit Linux)
 - **build-deb** – `.deb` packages for Ubuntu 24.04, Ubuntu 26.04 and Debian 13
 - **build-rpm** – `.rpm` package for the latest Fedora
-
 Every file comes with a `.sha256` checksum. The version is taken from the release tag (`v2.1.0` -> `2.1.0`).
 
 ## License

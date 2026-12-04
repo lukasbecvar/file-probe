@@ -6,16 +6,18 @@
 
 namespace file_probe
 {
-    struct TextProbe {
+    struct TextProbe
+    {
         bool is_text = false;
-        std::string encoding;  // ASCII, UTF-8, UTF-16LE, UTF-16BE, UTF-32LE, UTF-32BE, 8-bit
+        std::string encoding;
         bool has_bom = false;
     };
 
-    struct TextStats {
+    struct TextStats
+    {
         std::string encoding;
         bool has_bom = false;
-        std::string line_endings;  // LF, CRLF, CR, Mixed, None
+        std::string line_endings;
         std::uint64_t lines = 0;
         std::uint64_t words = 0;
         std::uint64_t characters = 0;
@@ -26,9 +28,6 @@ namespace file_probe
         bool has_trailing_whitespace = false;
     };
 
-    // Classifies a leading chunk of data. Handles BOMs and validates UTF-8 so that non-ASCII text (e.g. Czech diacritics) is not mistaken for binary data.
     TextProbe probe_text(const unsigned char* data, std::size_t size);
-
-    // Streams through the whole file and gathers statistics.
     std::optional<TextStats> analyze_text(const std::filesystem::path& path, const TextProbe& probe);
 }

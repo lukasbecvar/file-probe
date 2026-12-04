@@ -7,15 +7,17 @@
 
 namespace file_probe
 {
-    struct ImageInfo {
+    struct ImageInfo
+    {
         int width = 0;
         int height = 0;
-        int channels = 0;  // 0 = unknown
+        int channels = 0;
         bool high_bit_depth = false;
         std::string decoder;
     };
 
-    struct ExifInfo {
+    struct ExifInfo
+    {
         std::optional<std::string> make;
         std::optional<std::string> model;
         std::optional<std::string> lens;

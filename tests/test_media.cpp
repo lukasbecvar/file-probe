@@ -6,9 +6,10 @@
 using namespace file_probe;
 using test::Bytes;
 
-namespace {
-    // PCM WAV: 16-bit mono, `rate` Hz, `seconds` of silence.
-    Bytes make_wav(std::uint32_t rate, std::uint32_t seconds, unsigned channels = 1) {
+namespace
+{
+    Bytes make_wav(std::uint32_t rate, std::uint32_t seconds, unsigned channels = 1)
+    {
         const std::uint32_t data_size = rate * seconds * 2 * channels;
         Bytes wav;
         wav.str("RIFF").u32(36 + data_size).str("WAVE");
@@ -18,7 +19,8 @@ namespace {
     }
 }
 
-TEST(media_probe_wav) {
+TEST(media_probe_wav)
+{
     if (!media_support_available()) SKIP("built without FFmpeg");
     const auto info = probe_media(test::write_bytes("tone.wav", make_wav(8000, 2, 2).data));
     CHECK(info.has_value());
@@ -32,12 +34,12 @@ TEST(media_probe_wav) {
     CHECK_EQ(stream.codec, "pcm_s16le");
     CHECK_EQ(stream.sample_rate, 8000);
     CHECK_EQ(stream.channels, 2);
-    // Without a WAVE_FORMAT_EXTENSIBLE channel mask FFmpeg reports an unspecified layout.
     const std::string layout = stream.channel_layout.value_or("");
     CHECK(layout == "stereo" || layout == "2 channels");
 }
 
-TEST(media_section_layout) {
+TEST(media_section_layout)
+{
     MediaInfo info;
     info.format = "matroska,webm";
     info.format_long = "Matroska / WebM";
@@ -61,7 +63,6 @@ TEST(media_section_layout) {
     audio.channel_layout = "5.1";
     audio.language = "cze";
     info.streams = {video, audio};
-
     const auto section = media_section(info);
     CHECK_EQ(section.find("container")->text, "Matroska / WebM (matroska,webm)");
     CHECK_CONTAINS(section.find("durationSeconds")->text, "1:02:05.250");
@@ -79,7 +80,8 @@ TEST(media_section_layout) {
     CHECK_EQ(tags ? tags->find("albumArtist")->text : "", "Někdo");
 }
 
-TEST(media_report_via_collector) {
+TEST(media_report_via_collector)
+{
     if (!media_support_available()) SKIP("built without FFmpeg");
     const auto path = test::write_bytes("report.wav", make_wav(44100, 1).data);
     Options options;
@@ -91,9 +93,9 @@ TEST(media_report_via_collector) {
     CHECK(report.find_section("media") != nullptr);
 }
 
-TEST(media_corrupted_file_warns) {
+TEST(media_corrupted_file_warns)
+{
     if (!media_support_available()) SKIP("built without FFmpeg");
-    // Valid MP4 signature, garbage afterwards.
     std::string data = std::string("\0\0\0\x20" "ftypisom", 12) + std::string(200, '\x5A');
     const auto path = test::write_file("broken.mp4", data);
     Options options;

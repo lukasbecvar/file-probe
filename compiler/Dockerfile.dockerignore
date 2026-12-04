@@ -1,4 +1,4 @@
-# Build context is the project root; keep it small.
+# build context is the project root
 .git
 .github
 build

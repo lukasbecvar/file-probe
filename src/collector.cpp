@@ -26,12 +26,14 @@ namespace file_probe
     {
         using Path = std::filesystem::path;
 
-        struct Timestamp {
+        struct Timestamp
+        {
             std::time_t seconds = 0;
             long nanoseconds = 0;
         };
 
-        struct StatData {
+        struct StatData
+        {
             mode_t mode = 0;
             uid_t uid = 0;
             gid_t gid = 0;
@@ -49,7 +51,8 @@ namespace file_probe
             std::uint64_t attributes_mask = 0;
         };
 
-        std::optional<StatData> read_stat(const Path& path, bool follow, std::string& error) {
+        std::optional<StatData> read_stat(const Path& path, bool follow, std::string& error)
+        {
             StatData data;
 #if defined(STATX_BASIC_STATS) && defined(__linux__)
             struct statx sx {};
@@ -58,7 +61,8 @@ namespace file_probe
             mask |= STATX_MNT_ID;
 #endif
             const int flags = follow ? 0 : AT_SYMLINK_NOFOLLOW;
-            if (statx(AT_FDCWD, path.c_str(), flags, mask, &sx) == 0) {
+            if (statx(AT_FDCWD, path.c_str(), flags, mask, &sx) == 0)
+            {
                 data.mode = sx.stx_mode;
                 data.uid = sx.stx_uid;
                 data.gid = sx.stx_gid;
@@ -72,11 +76,13 @@ namespace file_probe
                 data.accessed = {static_cast<std::time_t>(sx.stx_atime.tv_sec), static_cast<long>(sx.stx_atime.tv_nsec)};
                 data.modified = {static_cast<std::time_t>(sx.stx_mtime.tv_sec), static_cast<long>(sx.stx_mtime.tv_nsec)};
                 data.changed = {static_cast<std::time_t>(sx.stx_ctime.tv_sec), static_cast<long>(sx.stx_ctime.tv_nsec)};
-                if (sx.stx_mask & STATX_BTIME) {
+                if (sx.stx_mask & STATX_BTIME)
+                {
                     data.born = Timestamp {static_cast<std::time_t>(sx.stx_btime.tv_sec), static_cast<long>(sx.stx_btime.tv_nsec)};
                 }
 #ifdef STATX_MNT_ID
-                if (sx.stx_mask & STATX_MNT_ID) {
+                if (sx.stx_mask & STATX_MNT_ID)
+                {
                     data.mount_id = sx.stx_mnt_id;
                 }
 #endif
@@ -84,14 +90,16 @@ namespace file_probe
                 data.attributes_mask = sx.stx_attributes_mask;
                 return data;
             }
-            if (errno != ENOSYS) {
+            if (errno != ENOSYS)
+            {
                 error = std::strerror(errno);
                 return std::nullopt;
             }
 #endif
             struct stat st {};
             const int rc = follow ? ::stat(path.c_str(), &st) : ::lstat(path.c_str(), &st);
-            if (rc != 0) {
+            if (rc != 0)
+            {
                 error = std::strerror(errno);
                 return std::nullopt;
             }
@@ -111,7 +119,8 @@ namespace file_probe
             return data;
         }
 
-        std::string type_from_mode(mode_t mode) {
+        std::string type_from_mode(mode_t mode)
+        {
             if (S_ISREG(mode)) return "Regular File";
             if (S_ISDIR(mode)) return "Directory";
             if (S_ISLNK(mode)) return "Symlink";
@@ -122,58 +131,65 @@ namespace file_probe
             return "Unknown";
         }
 
-        std::optional<std::string> user_name(uid_t uid) {
-            if (struct passwd* pwd = getpwuid(uid); pwd && pwd->pw_name) {
+        std::optional<std::string> user_name(uid_t uid)
+        {
+            if (struct passwd* pwd = getpwuid(uid); pwd && pwd->pw_name)
+            {
                 return std::string(pwd->pw_name);
             }
             return std::nullopt;
         }
 
-        std::optional<std::string> group_name(gid_t gid) {
-            if (struct group* grp = getgrgid(gid); grp && grp->gr_name) {
+        std::optional<std::string> group_name(gid_t gid)
+        {
+            if (struct group* grp = getgrgid(gid); grp && grp->gr_name)
+            {
                 return std::string(grp->gr_name);
             }
             return std::nullopt;
         }
 
-        void add_identity(Section& section, const std::string& key, const std::string& label,
-                          const std::optional<std::string>& name, unsigned id, const std::string& id_key) {
+        void add_identity(Section& section, const std::string& key, const std::string& label, const std::optional<std::string>& name, unsigned id, const std::string& id_key)
+        {
             const std::string id_text = std::to_string(id);
-            section.add_raw(key, label, name ? *name + " (" + id_text + ")" : id_text + " (unknown)",
-                            name ? json_string(*name) : "null");
+            section.add_raw(key, label, name ? *name + " (" + id_text + ")" : id_text + " (unknown)", name ? json_string(*name) : "null");
             section.add_json_only(id_key, id_text);
         }
 
-        struct MountInfo {
+        struct MountInfo
+        {
             std::string mount_point;
             std::string fs_type;
             std::string source;
             std::string options;
         };
 
-        std::string unescape_mountinfo(const std::string& value) {
+        std::string unescape_mountinfo(const std::string& value)
+        {
             std::string out;
-            for (std::size_t i = 0; i < value.size(); ++i) {
-                if (value[i] == '\\' && i + 3 < value.size() && std::isdigit(static_cast<unsigned char>(value[i + 1]))) {
+            for (std::size_t i = 0; i < value.size(); ++i)
+            {
+                if (value[i] == '\\' && i + 3 < value.size() && std::isdigit(static_cast<unsigned char>(value[i + 1])))
+                {
                     out += static_cast<char>(std::stoi(value.substr(i + 1, 3), nullptr, 8));
                     i += 3;
-                } else {
+                }
+                else
+                {
                     out += value[i];
                 }
             }
             return out;
         }
 
-        // Looks the mount up by its id (statx STATX_MNT_ID) or, where that is unavailable
-        // (older kernels, musl), by the longest mount point containing the path, preferring
-        // entries with a matching device number. (btrfs subvolumes report a different device
-        // than mountinfo, so the device alone is not enough.)
-        std::optional<MountInfo> find_mount(const std::optional<std::uint64_t>& mount_id, dev_t device, const Path& path) {
+        std::optional<MountInfo> find_mount(const std::optional<std::uint64_t>& mount_id, dev_t device, const Path& path)
+        {
             std::ifstream file("/proc/self/mountinfo");
             const std::string device_text = std::to_string(major(device)) + ":" + std::to_string(minor(device));
             std::error_code ec;
             std::filesystem::path resolved = std::filesystem::canonical(path, ec);
-            if (ec) {
+            if (ec)
+            {
                 resolved = std::filesystem::absolute(path, ec).lexically_normal();
             }
             const std::string absolute = resolved.string();
@@ -182,15 +198,18 @@ namespace file_probe
             std::size_t best_length = 0;
             bool best_device_match = false;
             std::string line;
-            while (std::getline(file, line)) {
+            while (std::getline(file, line))
+            {
                 std::istringstream fields(line);
                 std::uint64_t id = 0;
                 std::string parent, devno, root, mount_point, options;
-                if (!(fields >> id >> parent >> devno >> root >> mount_point >> options)) {
+                if (!(fields >> id >> parent >> devno >> root >> mount_point >> options))
+                {
                     continue;
                 }
                 const std::size_t separator = line.find(" - ");
-                if (separator == std::string::npos) {
+                if (separator == std::string::npos)
+                {
                     continue;
                 }
                 MountInfo info;
@@ -200,21 +219,23 @@ namespace file_probe
                 info.source = unescape_mountinfo(info.source);
                 info.options = options;
 
-                if (mount_id) {
-                    if (id == *mount_id) {
+                if (mount_id)
+                {
+                    if (id == *mount_id)
+                    {
                         return info;
                     }
                     continue;
                 }
                 const std::string& mp = info.mount_point;
-                const bool prefix = mp == "/" || absolute == mp ||
-                                    (absolute.size() > mp.size() && absolute.compare(0, mp.size(), mp) == 0 && absolute[mp.size()] == '/');
-                if (!prefix) {
+                const bool prefix = mp == "/" || absolute == mp || (absolute.size() > mp.size() && absolute.compare(0, mp.size(), mp) == 0 && absolute[mp.size()] == '/');
+                if (!prefix)
+                {
                     continue;
                 }
                 const bool device_match = devno == device_text;
-                // Longer mount point wins; on a tie the later (overmounting) entry or a device match wins.
-                if (!best || mp.size() > best_length || (mp.size() == best_length && (device_match || !best_device_match))) {
+                if (!best || mp.size() > best_length || (mp.size() == best_length && (device_match || !best_device_match)))
+                {
                     best_length = mp.size();
                     best_device_match = device_match;
                     best = info;
@@ -223,21 +244,27 @@ namespace file_probe
             return best;
         }
 
-        std::vector<std::string> list_xattrs(const Path& path) {
+        std::vector<std::string> list_xattrs(const Path& path)
+        {
             std::vector<std::string> names;
             const ssize_t size = listxattr(path.c_str(), nullptr, 0);
-            if (size <= 0) {
+            if (size <= 0)
+            {
                 return names;
             }
             std::vector<char> buffer(static_cast<std::size_t>(size));
             const ssize_t got = listxattr(path.c_str(), buffer.data(), buffer.size());
-            if (got <= 0) {
+            if (got <= 0)
+            {
                 return names;
             }
             std::size_t start = 0;
-            for (std::size_t i = 0; i < static_cast<std::size_t>(got); ++i) {
-                if (buffer[i] == '\0') {
-                    if (i > start) {
+            for (std::size_t i = 0; i < static_cast<std::size_t>(got); ++i)
+            {
+                if (buffer[i] == '\0')
+                {
+                    if (i > start)
+                    {
                         names.emplace_back(buffer.data() + start, i - start);
                     }
                     start = i + 1;
@@ -246,7 +273,8 @@ namespace file_probe
             return names;
         }
 
-        std::vector<std::string> attribute_names(const StatData& st) {
+        std::vector<std::string> attribute_names(const StatData& st)
+        {
             std::vector<std::string> names;
 #ifdef STATX_ATTR_IMMUTABLE
             if (st.attributes & STATX_ATTR_IMMUTABLE) names.push_back("immutable");
@@ -275,11 +303,13 @@ namespace file_probe
             return names;
         }
 
-        void add_time(Section& section, const std::string& key, const std::string& label, const Timestamp& ts, std::time_t now) {
+        void add_time(Section& section, const std::string& key, const std::string& label, const Timestamp& ts, std::time_t now)
+        {
             section.add_raw(key, label, format_time(ts.seconds) + "  (" + format_relative_time(ts.seconds, now) + ")", json_string(format_time_iso(ts.seconds, ts.nanoseconds)));
         }
 
-        Section filesystem_section(const Path& path, const StatData& st, std::vector<std::string>& warnings) {
+        Section filesystem_section(const Path& path, const StatData& st, std::vector<std::string>& warnings)
+        {
             Section section("filesystem", "Filesystem");
             const std::time_t now = std::time(nullptr);
 
@@ -288,12 +318,14 @@ namespace file_probe
             if (st.mode & S_ISUID) special.push_back("setuid");
             if (st.mode & S_ISGID) special.push_back("setgid");
             if (st.mode & S_ISVTX) special.push_back("sticky");
-            if (!special.empty()) {
+            if (!special.empty())
+            {
                 permissions += "  [" + join(special, ", ") + "]";
             }
             section.add_raw("permissions", "Permissions", permissions, json_string(format_permissions(st.mode)));
             section.add_json_only("mode", json_string(format_mode_octal(st.mode)));
-            section.add_json_only("specialBits", [&] {
+            section.add_json_only("specialBits", [&]
+            {
                 std::string json = "[";
                 for (std::size_t i = 0; i < special.size(); ++i) json += (i ? "," : "") + json_string(special[i]);
                 return json + "]";
@@ -302,7 +334,6 @@ namespace file_probe
             add_identity(section, "owner", "Owner", user_name(st.uid), st.uid, "uid");
             add_identity(section, "group", "Group", group_name(st.gid), st.gid, "gid");
 
-            // Who can do what as the current user.
             std::vector<std::string> access_rights;
             if (::access(path.c_str(), R_OK) == 0) access_rights.push_back("read");
             if (::access(path.c_str(), W_OK) == 0) access_rights.push_back("write");
@@ -312,126 +343,144 @@ namespace file_probe
             add_time(section, "modified", "Modified", st.modified, now);
             add_time(section, "accessed", "Accessed", st.accessed, now);
             add_time(section, "changed", "Changed", st.changed, now);
-            if (st.born) {
+            if (st.born)
+            {
                 add_time(section, "created", "Created", *st.born, now);
             }
 
             section.add_uint("inode", "Inode", st.inode);
             section.add_uint("hardLinks", "Hard Links", st.links);
             section.add_string("device", "Device", std::to_string(major(st.device)) + ":" + std::to_string(minor(st.device)));
-            if (S_ISBLK(st.mode) || S_ISCHR(st.mode)) {
+            if (S_ISBLK(st.mode) || S_ISCHR(st.mode))
+            {
                 section.add_string("deviceNumber", "Device Number", std::to_string(major(st.rdev)) + ":" + std::to_string(minor(st.rdev)));
             }
-            if (S_ISREG(st.mode)) {
+            if (S_ISREG(st.mode))
+            {
                 const std::uint64_t allocated = st.blocks * 512;
                 section.add_uint("allocatedBytes", "Allocated on Disk", allocated, format_size_detailed(allocated));
-                if (st.size > 0 && allocated + st.block_size < st.size) {
+                if (st.size > 0 && allocated + st.block_size < st.size)
+                {
                     section.add_bool("sparse", "Sparse File", true);
                 }
             }
-
             {
-                if (auto mount = find_mount(st.mount_id, st.device, path)) {
-                    section.add_raw("mount", "Filesystem", mount->fs_type + " on " + mount->mount_point + "  (" + mount->source + ")",
-                                    "{\"type\":" + json_string(mount->fs_type) + ",\"mountPoint\":" + json_string(mount->mount_point) +
-                                        ",\"source\":" + json_string(mount->source) + ",\"options\":" + json_string(mount->options) + "}");
+                if (auto mount = find_mount(st.mount_id, st.device, path))
+                {
+                    section.add_raw("mount", "Filesystem", mount->fs_type + " on " + mount->mount_point + "  (" + mount->source + ")", "{\"type\":" + json_string(mount->fs_type) + ",\"mountPoint\":" + json_string(mount->mount_point) + ",\"source\":" + json_string(mount->source) + ",\"options\":" + json_string(mount->options) + "}");
                 }
             }
 
             const auto attributes = attribute_names(st);
-            if (!attributes.empty()) {
+            if (!attributes.empty())
+            {
                 section.add_list("attributes", "Attributes", attributes);
             }
 
             const auto xattrs = list_xattrs(path);
-            if (!xattrs.empty()) {
+            if (!xattrs.empty())
+            {
                 section.add_list("extendedAttributes", "Extended Attributes", xattrs);
-                if (std::find(xattrs.begin(), xattrs.end(), "system.posix_acl_access") != xattrs.end() ||
-                    std::find(xattrs.begin(), xattrs.end(), "system.posix_acl_default") != xattrs.end()) {
+                if (std::find(xattrs.begin(), xattrs.end(), "system.posix_acl_access") != xattrs.end() || std::find(xattrs.begin(), xattrs.end(), "system.posix_acl_default") != xattrs.end())
+                {
                     section.add_bool("acl", "POSIX ACL", true);
                 }
             }
 
-            if ((st.mode & S_IWOTH) && !S_ISLNK(st.mode) && !(S_ISDIR(st.mode) && (st.mode & S_ISVTX))) {
+            if ((st.mode & S_IWOTH) && !S_ISLNK(st.mode) && !(S_ISDIR(st.mode) && (st.mode & S_ISVTX)))
+            {
                 warnings.push_back("World-writable " + std::string(S_ISDIR(st.mode) ? "directory without sticky bit" : "file") + ".");
             }
             return section;
         }
 
-        Section symlink_section(const Path& path, std::vector<std::string>& warnings) {
+        Section symlink_section(const Path& path, std::vector<std::string>& warnings)
+        {
             Section section("symlink", "Symlink");
             std::error_code ec;
             const Path target = std::filesystem::read_symlink(path, ec);
-            if (ec) {
+            if (ec)
+            {
                 section.add_string("error", "Error", ec.message());
                 return section;
             }
             section.add_string("target", "Target", target.string());
-
-            // Follow the chain hop by hop so loops and dangling hops are visible.
             std::vector<std::string> chain {path.string()};
             Path current = path;
             bool broken = false;
-            for (int hop = 0; hop < 40; ++hop) {
+            for (int hop = 0; hop < 40; ++hop)
+            {
                 std::error_code link_ec;
-                if (!std::filesystem::is_symlink(std::filesystem::symlink_status(current, link_ec)) || link_ec) {
+                if (!std::filesystem::is_symlink(std::filesystem::symlink_status(current, link_ec)) || link_ec)
+                {
                     break;
                 }
                 Path next = std::filesystem::read_symlink(current, link_ec);
-                if (link_ec) {
+                if (link_ec)
+                {
                     broken = true;
                     break;
                 }
-                if (next.is_relative()) {
+                if (next.is_relative())
+                {
                     next = current.parent_path() / next;
                 }
                 current = next.lexically_normal();
                 chain.push_back(current.string());
-                if (!std::filesystem::exists(std::filesystem::symlink_status(current, link_ec))) {
+                if (!std::filesystem::exists(std::filesystem::symlink_status(current, link_ec)))
+                {
                     broken = true;
                     break;
                 }
-                if (hop == 39) {
+                if (hop == 39)
+                {
                     warnings.push_back("Symlink chain is too long or contains a loop.");
                 }
             }
-            if (chain.size() > 2) {
+            if (chain.size() > 2)
+            {
                 section.add_list("chain", "Chain", chain, " -> ");
             }
 
             std::error_code canonical_ec;
             const Path resolved = std::filesystem::canonical(path, canonical_ec);
-            if (!canonical_ec) {
+            if (!canonical_ec)
+            {
                 section.add_string("resolved", "Resolved Path", resolved.string());
             }
             section.add_bool("broken", "Broken", broken || canonical_ec);
             return section;
         }
 
-        Section hash_section(const Path& path, const StatData& st, const Options& options, Report& report) {
+        Section hash_section(const Path& path, const StatData& st, const Options& options, Report& report)
+        {
             Section section("checksums", "Checksums");
             HashSelection selection = options.hashes;
 
             std::optional<HashAlgorithm> verify_algorithm;
-            if (options.verify) {
+            if (options.verify)
+            {
                 verify_algorithm = algorithm_for_digest(*options.verify);
                 if (verify_algorithm == HashAlgorithm::Md5) selection.md5 = true;
                 if (verify_algorithm == HashAlgorithm::Sha1) selection.sha1 = true;
                 if (verify_algorithm == HashAlgorithm::Sha256) selection.sha256 = true;
             }
-            if (!selection.any()) {
+            if (!selection.any())
+            {
                 return section;
             }
 
             ProgressLine progress(st.size > (64ULL << 20));
             const std::string total = format_size(st.size);
-            auto result = compute_hashes(path, selection, [&](std::uint64_t done) {
+            auto result = compute_hashes(path, selection, [&](std::uint64_t done)
+            {
                 const int percent = st.size ? static_cast<int>(done * 100 / st.size) : 100;
                 progress.update("Hashing " + path.filename().string() + "  " + format_size(done) + " / " + total + "  (" + std::to_string(percent) + " %)");
             });
             progress.clear();
 
-            if (!result) {
+            if (!result)
+            {
                 report.warnings.push_back("Unable to compute checksums: " + std::string(std::strerror(errno)));
                 return section;
             }
@@ -439,24 +488,24 @@ namespace file_probe
             if (result->sha1 && options.hashes.sha1) section.add_string("sha1", "SHA-1", *result->sha1);
             if (result->sha256 && options.hashes.sha256) section.add_string("sha256", "SHA-256", *result->sha256);
 
-            if (options.verify && verify_algorithm) {
+            if (options.verify && verify_algorithm)
+            {
                 const std::string expected = to_lowercase(*options.verify);
                 std::string actual;
                 if (*verify_algorithm == HashAlgorithm::Md5) actual = *result->md5;
                 if (*verify_algorithm == HashAlgorithm::Sha1) actual = *result->sha1;
                 if (*verify_algorithm == HashAlgorithm::Sha256) actual = *result->sha256;
                 report.verify_ok = actual == expected;
-                section.add_raw("verify", "Verify (" + algorithm_name(*verify_algorithm) + ")",
-                                *report.verify_ok ? "OK - checksum matches" : "MISMATCH - expected " + expected,
-                                std::string("{\"algorithm\":") + json_string(algorithm_name(*verify_algorithm)) +
-                                    ",\"expected\":" + json_string(expected) + ",\"match\":" + (*report.verify_ok ? "true" : "false") + "}");
+                section.add_raw("verify", "Verify (" + algorithm_name(*verify_algorithm) + ")", *report.verify_ok ? "OK - checksum matches" : "MISMATCH - expected " + expected, std::string("{\"algorithm\":") + json_string(algorithm_name(*verify_algorithm)) + ",\"expected\":" + json_string(expected) + ",\"match\":" + (*report.verify_ok ? "true" : "false") + "}");
             }
             return section;
         }
 
-        void add_text_section(const Path& path, const TextProbe& probe, Report& report) {
+        void add_text_section(const Path& path, const TextProbe& probe, Report& report)
+        {
             auto stats = analyze_text(path, probe);
-            if (!stats) {
+            if (!stats)
+            {
                 report.warnings.push_back("Unable to read text content.");
                 return;
             }
@@ -475,27 +524,35 @@ namespace file_probe
             report.sections.push_back(std::move(section));
         }
 
-        void add_image_sections(const Path& path, const std::string& mime, const Options& options, Report& report) {
+        void add_image_sections(const Path& path, const std::string& mime, const Options& options, Report& report)
+        {
             Section section("image", "Image");
-            if (auto info = probe_image(path)) {
+            if (auto info = probe_image(path))
+            {
                 section.add_string("resolution", "Resolution", std::to_string(info->width) + "x" + std::to_string(info->height));
                 section.add_json_only("width", std::to_string(info->width));
                 section.add_json_only("height", std::to_string(info->height));
                 const double megapixels = static_cast<double>(info->width) * info->height / 1e6;
-                if (megapixels >= 0.1) {
+                if (megapixels >= 0.1)
+                {
                     section.add_real("megapixels", "Megapixels", megapixels, format_fixed(megapixels, 1) + " MP");
                 }
-                if (info->channels > 0) {
+                if (info->channels > 0)
+                {
                     static const char* kChannelNames[] = {"", "grayscale", "grayscale + alpha", "RGB", "RGBA"};
                     section.add_int("channels", "Channels", info->channels, std::to_string(info->channels) + (info->channels <= 4 ? std::string(" (") + kChannelNames[info->channels] + ")" : ""));
                 }
-                if (info->high_bit_depth) {
+                if (info->high_bit_depth)
+                {
                     section.add_string("bitDepth", "Bit Depth", "16 bits per channel");
                 }
-            } else if (auto media = options.content_analysis ? probe_media(path) : std::nullopt) {
-                // Formats stb_image cannot read (TIFF, HEIC, AVIF, JXL...) via FFmpeg.
-                for (const auto& stream : media->streams) {
-                    if (stream.width > 0 && stream.height > 0) {
+            }
+            else if (auto media = options.content_analysis ? probe_media(path) : std::nullopt)
+            {
+                for (const auto& stream : media->streams)
+                {
+                    if (stream.width > 0 && stream.height > 0)
+                    {
                         section.add_string("resolution", "Resolution", std::to_string(stream.width) + "x" + std::to_string(stream.height));
                         section.add_json_only("width", std::to_string(stream.width));
                         section.add_json_only("height", std::to_string(stream.height));
@@ -505,31 +562,37 @@ namespace file_probe
                     }
                 }
             }
-            if (section.empty() && mime != "image/svg+xml") {
+            if (section.empty() && mime != "image/svg+xml")
+            {
                 report.warnings.push_back("Unable to read image dimensions.");
             }
 
-            if (options.content_analysis) {
-                if (auto exif = read_exif(path)) {
+            if (options.content_analysis)
+            {
+                if (auto exif = read_exif(path))
+                {
                     section.children.push_back(exif_section(*exif));
-                    if (exif->latitude) {
+                    if (exif->latitude)
+                    {
                         report.warnings.push_back("Image contains GPS location data.");
                     }
                 }
             }
-            if (!section.empty()) {
+            if (!section.empty())
+            {
                 report.sections.push_back(std::move(section));
             }
         }
 
-        void analyze_regular_file(const Path& path, const StatData& st, const Options& options, Report& report) {
+        void analyze_regular_file(const Path& path, const StatData& st, const Options& options, Report& report)
+        {
             const auto header = read_file_bytes(path.string(), kSignatureProbeSize);
-            if (!header) {
+            if (!header)
+            {
                 report.warnings.push_back("Unable to read file content: " + std::string(std::strerror(errno)));
             }
             const unsigned char* data = header ? header->data() : nullptr;
             const std::size_t size = header ? header->size() : 0;
-
             const auto signature = header ? detect_signature(data, size) : std::nullopt;
             const auto by_extension = lookup_extension(path);
             const TextProbe text = header ? probe_text(data, std::min<std::size_t>(size, 16384)) : TextProbe {};
@@ -539,33 +602,47 @@ namespace file_probe
             std::string mime;
             std::string description;
 
-            if (signature) {
+            if (signature)
+            {
                 category = signature->category;
                 mime = signature->mime;
                 description = signature->description;
-                if (!extension_matches(*signature, path)) {
+                if (!extension_matches(*signature, path))
+                {
                     report.warnings.push_back("Extension '" + path.extension().string() + "' does not match the content (" + signature->description + ").");
                 }
-            } else if (st.size == 0) {
+            }
+            else if (st.size == 0)
+            {
                 category = "Empty";
                 mime = "application/x-empty";
                 description = "Empty file";
-            } else if (text.is_text) {
+            }
+            else if (text.is_text)
+            {
                 category = "Text";
-                if (by_extension && (by_extension->category == "Text")) {
+                if (by_extension && (by_extension->category == "Text"))
+                {
                     mime = by_extension->mime;
-                } else {
+                }
+                else
+                {
                     mime = "text/plain";
                 }
                 description = "Text (" + text.encoding + ")";
-                if (by_extension && by_extension->category != "Text") {
+                if (by_extension && by_extension->category != "Text")
+                {
                     report.warnings.push_back("Extension suggests " + by_extension->category + " but the content is plain text.");
                 }
-            } else if (by_extension) {
+            }
+            else if (by_extension)
+            {
                 category = by_extension->category;
                 mime = by_extension->mime;
                 description = by_extension->category + " (identified by extension only)";
-            } else {
+            }
+            else
+            {
                 category = "Binary";
                 mime = "application/octet-stream";
                 description = "Binary data";
@@ -577,43 +654,71 @@ namespace file_probe
             general.add_uint("sizeBytes", "Size", st.size, format_size_detailed(st.size));
             report.sections.push_back(std::move(general));
 
-            if (!options.content_analysis || !options.extended) {
+            if (!options.content_analysis || !options.extended)
+            {
                 return;
             }
 
-            if (category == "Image") {
+            if (category == "Image")
+            {
                 add_image_sections(path, mime, options, report);
-                if (mime == "image/svg+xml" && text.is_text) {
+                if (mime == "image/svg+xml" && text.is_text)
+                {
                     add_text_section(path, text, report);
                 }
-            } else if (category == "Video" || category == "Audio") {
-                if (!media_support_available()) {
+            }
+            else if (category == "Video" || category == "Audio")
+            {
+                if (!media_support_available())
+                {
                     report.warnings.push_back("Built without FFmpeg - media details unavailable.");
-                } else if (auto media = probe_media(path)) {
+                }
+                else if (auto media = probe_media(path))
+                {
                     report.sections.push_back(media_section(*media));
-                } else {
+                }
+                else
+                {
                     report.warnings.push_back("Unable to read media information (unsupported or corrupted file).");
                 }
-            } else if (category == "Text" || (category == "Empty")) {
-                if (text.is_text && st.size > 0) {
+            }
+            else if (category == "Text" || (category == "Empty"))
+            {
+                if (text.is_text && st.size > 0)
+                {
                     add_text_section(path, text, report);
                 }
-            } else if (mime == "application/x-tar") {
+            }
+            else if (mime == "application/x-tar")
+            {
                 if (auto section = inspect_tar(path, report.warnings)) report.sections.push_back(std::move(*section));
-            } else if (mime == "application/gzip") {
+            }
+            else if (mime == "application/gzip")
+            {
                 if (auto section = inspect_gzip(path, report.warnings)) report.sections.push_back(std::move(*section));
-            } else if (header && size >= 4 && data[0] == 'P' && data[1] == 'K') {
+            }
+            else if (header && size >= 4 && data[0] == 'P' && data[1] == 'K')
+            {
                 if (auto section = inspect_zip(path, report.warnings)) report.sections.push_back(std::move(*section));
-            } else if (mime == "application/pdf") {
+            }
+            else if (mime == "application/pdf")
+            {
                 if (auto section = inspect_pdf(path, report.warnings)) report.sections.push_back(std::move(*section));
-            } else if (header && size >= 4 && std::memcmp(data, "\x7F" "ELF", 4) == 0) {
-                if (auto section = inspect_elf(path, report.warnings)) {
+            }
+            else if (header && size >= 4 && std::memcmp(data, "\x7F" "ELF", 4) == 0)
+            {
+                if (auto section = inspect_elf(path, report.warnings))
+                {
                     // The header alone cannot tell a PIE executable from a shared library; the ELF parser can.
-                    if (const Field* kind = section->find("kind")) {
-                        for (auto& existing : report.sections) {
+                    if (const Field* kind = section->find("kind"))
+                    {
+                        for (auto& existing : report.sections)
+                        {
                             if (existing.key != "content") continue;
-                            for (auto& field : existing.fields) {
-                                if (field.key == "description") {
+                            for (auto& field : existing.fields)
+                            {
+                                if (field.key == "description")
+                                {
                                     field.text = "ELF " + to_lowercase(kind->text);
                                     field.json = json_string(field.text);
                                 }
@@ -626,19 +731,21 @@ namespace file_probe
         }
     }
 
-    Report collect_report(const Path& path, const Options& options) {
+    Report collect_report(const Path& path, const Options& options)
+    {
         Report report;
         report.input_path = path;
-
         std::error_code absolute_error;
         report.absolute_path = std::filesystem::absolute(path, absolute_error).lexically_normal();
-        if (absolute_error) {
+        if (absolute_error)
+        {
             report.absolute_path = path;
         }
 
         std::string error;
         const auto link_stat = read_stat(path, false, error);
-        if (!link_stat) {
+        if (!link_stat)
+        {
             report.error = error.empty() ? "No such file or directory" : error;
             return report;
         }
@@ -647,13 +754,14 @@ namespace file_probe
         Section overview("general", "General");
         overview.add_string("name", "Name", report.absolute_path.filename().string());
         report.sections.push_back(std::move(overview));
-
         std::optional<StatData> st = link_stat;
-        if (report.is_symlink) {
+        if (report.is_symlink)
+        {
             report.sections.push_back(symlink_section(path, report.warnings));
             std::string target_error;
             st = read_stat(path, true, target_error);
-            if (!st) {
+            if (!st)
+            {
                 report.exists = false;
                 report.type = "Broken Symlink";
                 report.sections.front().add_string("type", "Type", report.type);
@@ -662,42 +770,45 @@ namespace file_probe
         }
         report.exists = true;
         report.type = type_from_mode(st->mode);
-
         Section filesystem = filesystem_section(path, *st, report.warnings);
 
-        if (S_ISREG(st->mode)) {
+        if (S_ISREG(st->mode))
+        {
             analyze_regular_file(path, *st, options, report);
-            // Checksums read the whole file: only with --extended, an explicit --hash or --verify.
-            if (((options.extended || options.hash_explicit) && options.hashes.any()) || options.verify) {
+            if (((options.extended || options.hash_explicit) && options.hashes.any()) || options.verify)
+            {
                 Section hashes = hash_section(path, *st, options, report);
-                if (!hashes.empty()) {
+                if (!hashes.empty())
+                {
                     report.sections.push_back(std::move(hashes));
                 }
             }
-        } else if (S_ISDIR(st->mode)) {
-            // The recursive scan can take long on big trees, so it is part of the extended view.
-            if (options.extended) {
+        }
+        else if (S_ISDIR(st->mode))
+        {
+            if (options.extended)
+            {
                 report.sections.push_back(directory_section(path, options, report.warnings));
             }
-            if (options.verify) {
+            if (options.verify)
+            {
                 report.warnings.push_back("--verify ignored: not a regular file.");
             }
-        } else if (options.verify) {
-            // Never open FIFOs, sockets or devices: reading them can block forever.
+        }
+        else if (options.verify)
+        {
             report.warnings.push_back("--verify ignored: not a regular file.");
         }
 
-        // Type goes into the "General" section right after the path.
         auto& general = report.sections.front();
         general.fields.insert(general.fields.begin() + 1, Field {"type", "Type", report.type, json_string(report.type), true});
-        if (!options.extended) {
-            // Basic view: only the most useful filesystem facts.
-            static const char* kBasicKeys[] = {"permissions", "mode", "specialBits", "currentUserAccess",
-                                               "created", "modified", "allocatedBytes"};
+        if (!options.extended)
+        {
+            static const char* kBasicKeys[] = {"permissions", "mode", "specialBits", "currentUserAccess", "created", "modified", "allocatedBytes"};
             auto& fields = filesystem.fields;
-            fields.erase(std::remove_if(fields.begin(), fields.end(), [](const Field& field) {
-                return std::none_of(std::begin(kBasicKeys), std::end(kBasicKeys),
-                                    [&](const char* key) { return field.key == key; });
+            fields.erase(std::remove_if(fields.begin(), fields.end(), [](const Field& field)
+            {
+                return std::none_of(std::begin(kBasicKeys), std::end(kBasicKeys), [&](const char* key) { return field.key == key; });
             }), fields.end());
         }
         report.sections.push_back(std::move(filesystem));

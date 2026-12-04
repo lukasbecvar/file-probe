@@ -9,14 +9,16 @@ namespace file_probe
 {
     constexpr std::size_t kSignatureProbeSize = 36 * 1024;
 
-    struct Signature {
+    struct Signature
+    {
         std::string mime;
         std::string description;
-        std::string category;  // Image, Video, Audio, Archive, Document, Executable, Text, Font, Database, ...
-        std::vector<std::string> extensions;  // expected extensions; empty = do not check
+        std::string category;
+        std::vector<std::string> extensions;
     };
 
-    struct ExtensionInfo {
+    struct ExtensionInfo
+    {
         std::string category;
         std::string mime;
     };

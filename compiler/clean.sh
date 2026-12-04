@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Removes all build output (<project>/build).
+# Removes all build output (build/).
 #
 # Usage: compiler/clean.sh
 set -uo pipefail
@@ -7,7 +7,6 @@ set -uo pipefail
 COMPILER_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(dirname "$COMPILER_DIR")"
 OUT_DIR="$ROOT_DIR/build"
-# shellcheck source=lib.sh
 . "$COMPILER_DIR/lib.sh"
 
 for arg in "$@"; do

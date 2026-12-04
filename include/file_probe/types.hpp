@@ -7,24 +7,29 @@
 
 namespace file_probe
 {
-    enum class ColorMode { Auto, Always, Never };
+    enum class ColorMode
+    {
+        Auto, Always, Never
+    };
 
-    struct HashSelection {
+    struct HashSelection
+    {
         bool md5 = false;
         bool sha1 = false;
         bool sha256 = true;
         bool any() const { return md5 || sha1 || sha256; }
     };
 
-    struct Options {
+    struct Options
+    {
         bool valid = true;
         bool show_help = false;
         bool show_version = false;
         bool json_output = false;
         bool json_pretty = false;
         bool content_analysis = true;
-        bool extended = false;      // show every section, not only the basic overview
-        bool hash_explicit = false; // --hash / --no-hash given on the command line
+        bool extended = false;
+        bool hash_explicit = false;
         ColorMode color = ColorMode::Auto;
         HashSelection hashes;
         std::optional<std::string> verify;
@@ -34,8 +39,8 @@ namespace file_probe
         std::string error_message;
     };
 
-    // A single reported value. `text` is the human-readable rendering, `json` is a ready-to-emit JSON literal (string, number, bool, null).
-    struct Field {
+    struct Field
+    {
         std::string key;
         std::string label;
         std::string text;
@@ -43,8 +48,8 @@ namespace file_probe
         bool text_visible = true;
     };
 
-    // A titled group of fields. Children become nested JSON objects, items become a JSON array stored under `list_key`.
-    struct Section {
+    struct Section
+    {
         std::string key;
         std::string title;
         std::vector<Field> fields;
@@ -66,7 +71,8 @@ namespace file_probe
         const Field* find(const std::string& key) const;
     };
 
-    struct Report {
+    struct Report
+    {
         std::filesystem::path input_path;
         std::filesystem::path absolute_path;
         bool exists = false;
