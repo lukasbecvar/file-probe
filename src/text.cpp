@@ -237,7 +237,7 @@ namespace file_probe {
             std::size_t index = 0;
             if (utf8) {
                 // Finish a sequence split across reads.
-                while (carry_size > 0 && index < bytes) {
+                while (carry_size > 0 && carry_size < carry.size() && index < bytes) {
                     carry[carry_size++] = buffer[index++];
                     const int length = utf8_sequence_length(carry.data(), carry_size);
                     if (length != -1 || carry_size == 4) {
@@ -273,7 +273,7 @@ namespace file_probe {
             } else if (wide) {
                 std::size_t start = 0;
                 // Re-join a code unit split across reads.
-                while (carry_size > 0 && start < bytes) {
+                while (carry_size > 0 && carry_size < carry.size() && start < bytes) {
                     carry[carry_size++] = buffer[start++];
                     if (carry_size == unit) {
                         std::uint32_t value = 0;

@@ -50,25 +50,39 @@ file-probe -e -n 10 ~/Downloads               # 10 largest files in a directory
 file-probe -e --json *.mp4 | jq '.[].media.durationSeconds'
 ```
 
-## Dependencies
-- C++17 compiler (GCC 9+ or Clang 10+), Linux
-- FFmpeg development libraries (`libavformat`, `libavcodec`, `libavutil`), e.g. `sudo apt install libavformat-dev libavcodec-dev libavutil-dev pkg-config`
-  - optional: `make NO_FFMPEG=1` builds without them (no audio/video details)
+## Build
+Everything needed for building lives in [`compiler/`](compiler) (CMake project, Dockerfile and scripts).
+The final binary is always written to `build/file-probe`.
 
-## Build from source
+### In Docker (default)
+Requires only Docker with buildx. The image matches your Ubuntu release, so the binary links
+against the same FFmpeg libraries as your system.
 ```bash
 git clone git@github.com:lukasbecvar/file-probe.git
 cd file-probe
-make            # release build
-make test       # unit tests
-make debug      # build with AddressSanitizer + UBSan (file-probe-debug)
+compiler/build.sh               # build + tests in Docker -> build/file-probe
+compiler/build.sh --install     # ... and install to /usr/local/bin (sudo)
+compiler/clean.sh               # remove build/
 ```
 
-## Installation
+### Locally with CMake
+Requires a C++17 compiler (GCC 9+ / Clang 10+), CMake 3.16+, pkg-config and the FFmpeg development
+libraries: `sudo apt install g++ cmake ninja-build pkg-config libavformat-dev libavcodec-dev libavutil-dev`
 ```bash
-sudo make install                 # installs to /usr/local/bin
-make install PREFIX=$HOME/.local  # per-user install
+compiler/build.sh --local
+# or by hand:
+cmake -S compiler -B build/cmake -G Ninja && cmake --build build/cmake && ctest --test-dir build/cmake
 ```
+
+### Build options
+| `compiler/build.sh` option | Description |
+|---|---|
+| `--local` | Build on this machine instead of Docker |
+| `--debug` | Debug build with AddressSanitizer + UBSan |
+| `--no-ffmpeg` | Build without FFmpeg (no audio/video details) |
+| `--no-test` | Skip unit tests |
+| `--install` | Install `build/file-probe` to `/usr/local/bin` (uses sudo) |
+| `-v`, `--verbose` | Show full compiler / Docker output |
 
 ## License
 This software is licensed under the [MIT license](LICENSE).

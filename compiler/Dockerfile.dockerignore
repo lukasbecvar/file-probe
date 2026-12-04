@@ -1,0 +1,9 @@
+# Build context is the project root; keep it small.
+.git
+.github
+build
+build-*
+file-probe
+file-probe-*
+*.o
+*.d
