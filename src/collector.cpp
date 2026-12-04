@@ -273,7 +273,7 @@ namespace file_probe
             return names;
         }
 
-        std::vector<std::string> attribute_names(const StatData& st)
+        std::vector<std::string> attribute_names([[maybe_unused]] const StatData& st)
         {
             std::vector<std::string> names;
 #ifdef STATX_ATTR_IMMUTABLE
