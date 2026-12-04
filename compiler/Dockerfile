@@ -24,12 +24,14 @@ ARG BUILD_TYPE=Release
 ARG NO_FFMPEG=OFF
 ARG SANITIZE=OFF
 ARG RUN_TESTS=ON
+ARG FILE_PROBE_VERSION=
 
 RUN cmake -S compiler -B /build -G Ninja \
         -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
         -DFILE_PROBE_NO_FFMPEG="${NO_FFMPEG}" \
         -DFILE_PROBE_SANITIZE="${SANITIZE}" \
         -DFILE_PROBE_BUILD_TESTS="${RUN_TESTS}" \
+        ${FILE_PROBE_VERSION:+-DFILE_PROBE_VERSION=${FILE_PROBE_VERSION}} \
  && cmake --build /build \
  && if [ "${RUN_TESTS}" = "ON" ]; then ctest --test-dir /build --output-on-failure; fi \
  && if [ "${BUILD_TYPE}" = "Release" ]; then strip_flag="--strip"; fi \

@@ -1,0 +1,53 @@
+name: build-deb
+
+# Builds .deb packages when a GitHub release is published and attaches them to the release.
+# Each package is built inside the target distribution so its FFmpeg dependencies match.
+on:
+  release:
+    types: [ published ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    name: deb (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [ "ubuntu:24.04", "ubuntu:26.04", "debian:13" ]
+    steps:
+      - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git g++ cmake ninja-build pkg-config dpkg-dev file \
+            libavformat-dev libavcodec-dev libavutil-dev
+
+      - uses: actions/checkout@v4
+
+      - name: Build, test and package
+        run: compiler/package.sh deb "${{ github.event.release.tag_name }}"
+
+      - name: Checksums
+        run: |
+          cd build/packages
+          for f in *.deb; do sha256sum "$f" > "$f.sha256"; done
+          ls -la
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ strategy.job-index }}
+          path: build/packages/*
+
+      - name: Attach to release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/packages/*

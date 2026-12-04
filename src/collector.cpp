@@ -164,30 +164,63 @@ namespace file_probe
             return out;
         }
 
-        std::optional<MountInfo> find_mount(std::uint64_t mount_id) {
+        // Looks the mount up by its id (statx STATX_MNT_ID) or, where that is unavailable
+        // (older kernels, musl), by the longest mount point containing the path, preferring
+        // entries with a matching device number. (btrfs subvolumes report a different device
+        // than mountinfo, so the device alone is not enough.)
+        std::optional<MountInfo> find_mount(const std::optional<std::uint64_t>& mount_id, dev_t device, const Path& path) {
             std::ifstream file("/proc/self/mountinfo");
+            const std::string device_text = std::to_string(major(device)) + ":" + std::to_string(minor(device));
+            std::error_code ec;
+            std::filesystem::path resolved = std::filesystem::canonical(path, ec);
+            if (ec) {
+                resolved = std::filesystem::absolute(path, ec).lexically_normal();
+            }
+            const std::string absolute = resolved.string();
+
+            std::optional<MountInfo> best;
+            std::size_t best_length = 0;
+            bool best_device_match = false;
             std::string line;
             while (std::getline(file, line)) {
                 std::istringstream fields(line);
                 std::uint64_t id = 0;
-                if (!(fields >> id) || id != mount_id) {
+                std::string parent, devno, root, mount_point, options;
+                if (!(fields >> id >> parent >> devno >> root >> mount_point >> options)) {
                     continue;
                 }
-                std::string parent, devno, root, mount_point, options;
-                fields >> parent >> devno >> root >> mount_point >> options;
                 const std::size_t separator = line.find(" - ");
                 if (separator == std::string::npos) {
-                    return std::nullopt;
+                    continue;
                 }
-                std::istringstream tail(line.substr(separator + 3));
                 MountInfo info;
+                std::istringstream tail(line.substr(separator + 3));
                 tail >> info.fs_type >> info.source;
                 info.mount_point = unescape_mountinfo(mount_point);
                 info.source = unescape_mountinfo(info.source);
                 info.options = options;
-                return info;
+
+                if (mount_id) {
+                    if (id == *mount_id) {
+                        return info;
+                    }
+                    continue;
+                }
+                const std::string& mp = info.mount_point;
+                const bool prefix = mp == "/" || absolute == mp ||
+                                    (absolute.size() > mp.size() && absolute.compare(0, mp.size(), mp) == 0 && absolute[mp.size()] == '/');
+                if (!prefix) {
+                    continue;
+                }
+                const bool device_match = devno == device_text;
+                // Longer mount point wins; on a tie the later (overmounting) entry or a device match wins.
+                if (!best || mp.size() > best_length || (mp.size() == best_length && (device_match || !best_device_match))) {
+                    best_length = mp.size();
+                    best_device_match = device_match;
+                    best = info;
+                }
             }
-            return std::nullopt;
+            return best;
         }
 
         std::vector<std::string> list_xattrs(const Path& path) {
@@ -297,8 +330,8 @@ namespace file_probe
                 }
             }
 
-            if (st.mount_id) {
-                if (auto mount = find_mount(*st.mount_id)) {
+            {
+                if (auto mount = find_mount(st.mount_id, st.device, path)) {
                     section.add_raw("mount", "Filesystem", mount->fs_type + " on " + mount->mount_point + "  (" + mount->source + ")",
                                     "{\"type\":" + json_string(mount->fs_type) + ",\"mountPoint\":" + json_string(mount->mount_point) +
                                         ",\"source\":" + json_string(mount->source) + ",\"options\":" + json_string(mount->options) + "}");

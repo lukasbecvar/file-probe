@@ -1,0 +1,55 @@
+# syntax=docker/dockerfile:1
+#
+# Fully static x86_64 Linux binary (musl + minimal static FFmpeg). Runs on any distribution,
+# no libraries needed. Use compiler/build.sh --static, or directly (from the project root):
+#   docker buildx build -f compiler/Dockerfile.static --target export --output type=local,dest=build .
+ARG ALPINE_VERSION=3.22
+
+FROM alpine:${ALPINE_VERSION} AS ffmpeg
+
+ARG FFMPEG_VERSION=8.0.1
+ARG FFMPEG_SHA256=05ee0b03119b45c0bdb4df654b96802e909e0a752f72e4fe3794f487229e5a41
+
+RUN apk add --no-cache build-base pkgconf nasm curl xz
+
+# Only what file-probe needs: demuxers, parsers and decoders for stream probing.
+# No programs, devices, filters, network or external libraries.
+RUN curl -fsSL "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" -o /tmp/ffmpeg.tar.xz \
+ && echo "${FFMPEG_SHA256}  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
+ && mkdir /tmp/ffmpeg && tar -xJf /tmp/ffmpeg.tar.xz -C /tmp/ffmpeg --strip-components=1 \
+ && cd /tmp/ffmpeg \
+ && ./configure \
+        --prefix=/opt/ffmpeg \
+        --enable-static --disable-shared --enable-pic \
+        --disable-programs --disable-doc --disable-debug \
+        --disable-autodetect --disable-network \
+        --disable-avdevice --disable-avfilter --disable-swscale --disable-swresample \
+        --disable-everything \
+        --enable-protocol=file \
+        --enable-demuxers --enable-parsers --enable-decoders --enable-bsfs \
+ && make -j"$(nproc)" \
+ && make install \
+ && rm -rf /tmp/ffmpeg /tmp/ffmpeg.tar.xz
+
+FROM ffmpeg AS builder
+
+RUN apk add --no-cache cmake ninja
+
+WORKDIR /src
+COPY . .
+
+ARG FILE_PROBE_VERSION=
+ARG RUN_TESTS=ON
+
+ENV PKG_CONFIG_PATH=/opt/ffmpeg/lib/pkgconfig
+RUN cmake -S compiler -B /build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DFILE_PROBE_STATIC=ON \
+        -DFILE_PROBE_BUILD_TESTS="${RUN_TESTS}" \
+        ${FILE_PROBE_VERSION:+-DFILE_PROBE_VERSION=${FILE_PROBE_VERSION}} \
+ && cmake --build /build \
+ && if [ "${RUN_TESTS}" = "ON" ]; then ctest --test-dir /build --output-on-failure; fi \
+ && strip /build/file-probe
+
+FROM scratch AS export
+COPY --from=builder /build/file-probe /file-probe-linux-x86_64

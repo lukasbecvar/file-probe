@@ -78,11 +78,24 @@ cmake -S compiler -B build/cmake -G Ninja && cmake --build build/cmake && ctest 
 | `compiler/build.sh` option | Description |
 |---|---|
 | `--local` | Build on this machine instead of Docker |
+| `--static` | Fully static x86_64 binary for any Linux distribution (Alpine + static FFmpeg) -> `build/file-probe-linux-x86_64` |
 | `--debug` | Debug build with AddressSanitizer + UBSan |
 | `--no-ffmpeg` | Build without FFmpeg (no audio/video details) |
 | `--no-test` | Skip unit tests |
 | `--install` | Install `build/file-probe` to `/usr/local/bin` (uses sudo) |
 | `-v`, `--verbose` | Show full compiler / Docker output |
+
+### Packages
+`compiler/package.sh deb|rpm [version]` builds, tests and packages for the distribution it runs on;
+packages are written to `build/packages/`.
+
+## Releases
+Publishing a GitHub release runs three workflows that attach files to the release:
+- **build-binary** – fully static `file-probe-<version>-linux-x86_64` (works on any 64-bit Linux)
+- **build-deb** – `.deb` packages for Ubuntu 24.04, Ubuntu 26.04 and Debian 13
+- **build-rpm** – `.rpm` package for the latest Fedora
+
+Every file comes with a `.sha256` checksum. The version is taken from the release tag (`v2.1.0` -> `2.1.0`).
 
 ## License
 This software is licensed under the [MIT license](LICENSE).
