@@ -23,6 +23,8 @@ namespace file_probe
         bool json_output = false;
         bool json_pretty = false;
         bool content_analysis = true;
+        bool extended = false;      // show every section, not only the basic overview
+        bool hash_explicit = false; // --hash / --no-hash given on the command line
         ColorMode color = ColorMode::Auto;
         HashSelection hashes;
         std::optional<std::string> verify;

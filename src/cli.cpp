@@ -24,11 +24,14 @@ namespace file_probe
             << "Options:\n"
             << "  -h, --help             Show this help message and exit\n"
             << "  -V, --version          Show version information and exit\n"
+            << "  -e, --extended         Show all details (checksums, content analysis, full filesystem info,\n"
+            << "                         directory scan); default output is a short overview\n"
             << "  -j, --json             Emit machine-readable JSON\n"
             << "      --pretty           Indent JSON output (implies --json)\n"
             << "      --color[=WHEN]     Colorize output: auto (default), always, never\n"
             << "      --no-color         Same as --color=never (NO_COLOR is honoured too)\n"
-            << "      --hash=LIST        Checksums to compute: md5,sha1,sha256,all,none (default: sha256)\n"
+            << "      --hash=LIST        Checksums to compute: md5,sha1,sha256,all,none\n"
+            << "                         (default: sha256 with --extended, none otherwise)\n"
             << "      --no-hash          Do not compute checksums (fast for large files)\n"
             << "      --verify=HASH      Compare file checksum with HASH (MD5/SHA-1/SHA-256 by length)\n"
             << "  -n, --top=N            Number of largest files listed for directories (default: 5, 0 = off)\n"
@@ -178,9 +181,14 @@ namespace file_probe
                 else if (value == "never" || value == "no") options.color = ColorMode::Never;
                 else return fail("Invalid value for --color: " + value + " (expected auto, always or never)");
             }
+            else if ((name == "-e" || name == "--extended" || name == "--extend") && no_value())
+            {
+                options.extended = true;
+            }
             else if (name == "--no-hash" && no_value())
             {
                 options.hashes = HashSelection {false, false, false};
+                options.hash_explicit = true;
             }
             else if (name == "--hash")
             {
@@ -191,6 +199,7 @@ namespace file_probe
                 {
                     return fail("Invalid value for --hash: " + value + " (expected md5, sha1, sha256, all or none)");
                 }
+                options.hash_explicit = true;
             }
             else if (name == "--verify")
             {

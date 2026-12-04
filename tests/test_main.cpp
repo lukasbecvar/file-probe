@@ -310,6 +310,7 @@ TEST(fifo_does_not_block) {
 TEST(report_for_text_file) {
     const auto path = write_file("note.md", "# Ahoj\n\nČeský text.\n");
     Options options;
+    options.extended = true;
     options.hashes = HashSelection {true, false, true};
     const auto report = collect_report(path, options);
     CHECK(report.exists);
@@ -355,6 +356,7 @@ TEST(directory_counts_hardlinks_once) {
     std::filesystem::create_symlink("a.bin", dir / "link");
 
     Options options;
+    options.extended = true;
     const auto report = collect_report(dir, options);
     CHECK_EQ(report.type, "Directory");
     CHECK_EQ(find_field(report, "directory", "files")->json, "3");
@@ -373,6 +375,30 @@ TEST(missing_and_broken_paths) {
     const auto report = collect_report(broken, options);
     CHECK(!report.error);
     CHECK_EQ(report.type, "Broken Symlink");
+}
+
+TEST(basic_view_is_compact) {
+    const auto path = write_file("basic.txt", "hello\n");
+    Options options;
+    const auto report = collect_report(path, options);
+    CHECK(report.find_section("general") != nullptr);
+    CHECK(report.find_section("content") != nullptr);
+    CHECK(report.find_section("text") == nullptr);
+    CHECK(report.find_section("checksums") == nullptr);
+    CHECK(find_field(report, "filesystem", "permissions") != nullptr);
+    CHECK(find_field(report, "filesystem", "modified") != nullptr);
+    CHECK(find_field(report, "filesystem", "allocatedBytes") != nullptr);
+    CHECK(find_field(report, "filesystem", "inode") == nullptr);
+    CHECK(find_field(report, "filesystem", "owner") == nullptr);
+
+    options.hash_explicit = true;  // --hash still works without --extended
+    CHECK(collect_report(path, options).find_section("checksums") != nullptr);
+
+    options.hash_explicit = false;
+    options.extended = true;
+    const auto full = collect_report(path, options);
+    CHECK(full.find_section("text") != nullptr);
+    CHECK(find_field(full, "filesystem", "inode") != nullptr);
 }
 
 int main() {

@@ -22,12 +22,16 @@ Command-line utility that shows detailed information about files and directories
 file-probe [options] <path>...
 ```
 
+By default a short overview is printed (general info, content type and size, permissions, your access,
+modification/creation time and allocated size). Use `-e` / `--extended` for everything else.
+
 | Option | Description |
 |---|---|
+| `-e`, `--extended` | Show all details: checksums, content analysis, full filesystem info, directory scan |
 | `-j`, `--json` | Machine-readable JSON output (an array when several paths are given) |
 | `--pretty` | Indented JSON (implies `--json`) |
 | `--color[=auto\|always\|never]`, `--no-color` | Colour control |
-| `--hash=md5,sha1,sha256,all,none` | Checksums to compute (default `sha256`) |
+| `--hash=md5,sha1,sha256,all,none` | Checksums to compute (default `sha256` with `--extended`; works without it too) |
 | `--no-hash` | Skip checksums (fast for large files) |
 | `--verify=HASH` | Verify the file against an MD5/SHA-1/SHA-256 checksum |
 | `-n`, `--top=N` | Number of largest files to list for directories (default 5) |
@@ -39,10 +43,11 @@ Exit status: `0` success, `1` a path does not exist or verification failed, `2` 
 
 ### Examples
 ```bash
-file-probe photo.jpg                          # EXIF, resolution, checksum...
+file-probe photo.jpg                          # short overview
+file-probe -e photo.jpg                       # EXIF, resolution, checksum...
 file-probe --hash=all --verify=<sha256> image.iso
-file-probe -n 10 --no-hash ~/Downloads        # 10 largest files in a directory
-file-probe --json *.mp4 | jq '.[].media.durationSeconds'
+file-probe -e -n 10 ~/Downloads               # 10 largest files in a directory
+file-probe -e --json *.mp4 | jq '.[].media.durationSeconds'
 ```
 
 ## Dependencies

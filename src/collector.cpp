@@ -544,7 +544,7 @@ namespace file_probe
             general.add_uint("sizeBytes", "Size", st.size, format_size_detailed(st.size));
             report.sections.push_back(std::move(general));
 
-            if (!options.content_analysis) {
+            if (!options.content_analysis || !options.extended) {
                 return;
             }
 
@@ -634,14 +634,18 @@ namespace file_probe
 
         if (S_ISREG(st->mode)) {
             analyze_regular_file(path, *st, options, report);
-            if (options.hashes.any() || options.verify) {
+            // Checksums read the whole file: only with --extended, an explicit --hash or --verify.
+            if (((options.extended || options.hash_explicit) && options.hashes.any()) || options.verify) {
                 Section hashes = hash_section(path, *st, options, report);
                 if (!hashes.empty()) {
                     report.sections.push_back(std::move(hashes));
                 }
             }
         } else if (S_ISDIR(st->mode)) {
-            report.sections.push_back(directory_section(path, options, report.warnings));
+            // The recursive scan can take long on big trees, so it is part of the extended view.
+            if (options.extended) {
+                report.sections.push_back(directory_section(path, options, report.warnings));
+            }
             if (options.verify) {
                 report.warnings.push_back("--verify ignored: not a regular file.");
             }
@@ -653,6 +657,16 @@ namespace file_probe
         // Type goes into the "General" section right after the path.
         auto& general = report.sections.front();
         general.fields.insert(general.fields.begin() + 1, Field {"type", "Type", report.type, json_string(report.type), true});
+        if (!options.extended) {
+            // Basic view: only the most useful filesystem facts.
+            static const char* kBasicKeys[] = {"permissions", "mode", "specialBits", "currentUserAccess",
+                                               "created", "modified", "allocatedBytes"};
+            auto& fields = filesystem.fields;
+            fields.erase(std::remove_if(fields.begin(), fields.end(), [](const Field& field) {
+                return std::none_of(std::begin(kBasicKeys), std::end(kBasicKeys),
+                                    [&](const char* key) { return field.key == key; });
+            }), fields.end());
+        }
         report.sections.push_back(std::move(filesystem));
         return report;
     }
