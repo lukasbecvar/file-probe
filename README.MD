@@ -21,6 +21,7 @@ Command-line utility that shows detailed information about files and directories
 ```bash
 file-probe [options] <path>...
 ```
+Installed packages and `compiler/build.sh --install` also provide the short alias `fp` and a manual page (`man file-probe`).
 By default a short overview is printed (general info, content type and size, permissions, your access,
 modification/creation time and allocated size). Use `-e` / `--extended` for everything else.
 | Option | Description |
@@ -58,7 +59,7 @@ against the same FFmpeg libraries as your system.
 git clone git@github.com:lukasbecvar/file-probe.git
 cd file-probe
 compiler/build.sh               # build + tests in Docker -> build/file-probe
-compiler/build.sh --install     # ... and install to /usr/local/bin (sudo)
+compiler/build.sh --install     # ... and install to /usr/local (binary, alias fp, man page; sudo)
 compiler/clean.sh               # remove build/
 ```
 
@@ -79,7 +80,7 @@ cmake -S compiler -B build/cmake -G Ninja && cmake --build build/cmake && ctest 
 | `--debug` | Debug build with AddressSanitizer + UBSan |
 | `--no-ffmpeg` | Build without FFmpeg (no audio/video details) |
 | `--no-test` | Skip unit tests |
-| `--install` | Install `build/file-probe` to `/usr/local/bin` (uses sudo) |
+| `--install` | Install `build/file-probe`, the `fp` alias and the man page to `/usr/local` (uses sudo) |
 | `-v`, `--verbose` | Show full compiler / Docker output |
 
 ### Tests

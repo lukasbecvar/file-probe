@@ -1,4 +1,5 @@
 #include <cstdio>
+#include <regex>
 #include <sys/wait.h>
 #include "framework.hpp"
 #include "file_probe/cli.hpp"
@@ -145,6 +146,42 @@ TEST(cli_help_and_version_text)
     std::ostringstream version;
     print_version(version);
     CHECK_CONTAINS(version.str(), FILE_PROBE_VERSION);
+}
+
+TEST(cli_man_page_documents_every_option)
+{
+#ifndef FILE_PROBE_MAN_PAGE
+    SKIP("man page path not configured");
+#else
+    std::ifstream file(FILE_PROBE_MAN_PAGE);
+    CHECK(file.good());
+    std::string man((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    for (std::size_t pos = 0; (pos = man.find("\\-", pos)) != std::string::npos;) man.erase(pos, 1);
+    CHECK_CONTAINS(man, ".TH FILE-PROBE 1");
+
+    std::ostringstream help;
+    print_help(help, "file-probe");
+    std::istringstream lines(help.str());
+    std::string line;
+    int options = 0;
+    const std::regex option_pattern(R"((^|[ ,])(--?[A-Za-z][A-Za-z-]*))");
+    while (std::getline(lines, line))
+    {
+        const std::size_t start = line.find_first_not_of(' ');
+        if (start == std::string::npos || start < 2 || line[start] != '-') continue;  // option lines only
+        const std::string spec = line.substr(0, line.find("  ", start));
+        for (std::sregex_iterator it(spec.begin(), spec.end(), option_pattern), end; it != end; ++it)
+        {
+            ++options;
+            CHECK_CONTAINS(man, (*it)[2].str());
+        }
+    }
+    CHECK(options >= 15);
+    for (const char* section : {"NAME", "SYNOPSIS", "DESCRIPTION", "OPTIONS", "EXIT STATUS", "ENVIRONMENT", "EXAMPLES"})
+    {
+        CHECK_CONTAINS(man, std::string(".SH ") + section);
+    }
+#endif
 }
 
 TEST(cli_end_to_end_exit_codes)

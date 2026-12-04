@@ -1,0 +1,285 @@
+.\" Manual page for file-probe.
+.\" Preview without installing: man ./man/file-probe.1
+.\" The version in the .TH line is replaced with the build version by CMake.
+.TH FILE-PROBE 1 "2026-12-04" "file-probe 2.0.0" "User Commands"
+.SH NAME
+file-probe, fp \- show detailed information about files and directories
+.SH SYNOPSIS
+.SY file-probe
+.RI [ options ]
+.IR path \~.\|.\|.
+.YS
+.SY fp
+.RI [ options ]
+.IR path \~.\|.\|.
+.YS
+.SH DESCRIPTION
+.B file-probe
+(installed also under the short name
+.BR fp )
+inspects each
+.I path
+and prints what it is and what it contains, in one readable report.
+The file type is detected from the content (magic bytes, about 150 formats),
+not from the file name, and a warning is printed when the extension does not
+match the content.
+.PP
+By default only a short overview is printed:
+.IP \(bu 2
+.B General
+\(em path, type, symlink target
+.IP \(bu
+.B Content
+\(em description, MIME type and size
+.IP \(bu
+.B Filesystem
+\(em permissions (symbolic and octal, setuid/setgid/sticky bits),
+access rights of the current user, modification and creation time,
+and space allocated on disk
+.PP
+With
+.B \-\-extended
+the report additionally contains, where it applies to the file:
+.IP \(bu 2
+.B Filesystem
+\(em owner and group, access/change time, inode, hard links, device,
+mount point and filesystem type, file attributes (immutable, append\-only, ...),
+extended attributes and ACLs, sparse files
+.IP \(bu
+.B Checksums
+\(em SHA\-256 by default; MD5 and SHA\-1 on request, all computed in one pass
+.IP \(bu
+.B Text
+\(em encoding (ASCII, UTF\-8, UTF\-16/32, BOM, legacy 8\-bit), line endings,
+lines, words, characters, longest line, tabs and trailing whitespace
+.IP \(bu
+.B Image
+and
+.B EXIF
+\(em resolution, channels, bit depth, camera, lens, exposure, aperture, ISO,
+date taken, orientation and GPS position
+.IP \(bu
+.B Media
+\(em container, duration, bit rate, chapters, tags and every stream
+(codec, profile, resolution, frame rate, sample rate, channels, language);
+requires a build with FFmpeg
+.IP \(bu
+.B Archive
+\(em ZIP/ZIP64 (entries, uncompressed size, compression ratio, encryption),
+tar and gzip
+.IP \(bu
+.B Document
+\(em PDF version, encryption and page count
+.IP \(bu
+.B Executable
+\(em ELF architecture, PIE/static/dynamic, interpreter, needed libraries,
+stripped, build ID
+.IP \(bu
+.B Directory
+\(em recursive size (hard links counted once), allocated size, number of files
+and directories, newest and oldest file, largest files and a breakdown by extension
+.PP
+Symbolic links are followed and the whole chain is shown; broken links and loops
+are reported.
+FIFOs, sockets and device files are described but never opened, so
+.B file-probe
+cannot block on them.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Show a short help message and exit.
+.TP
+.BR \-V ", " \-\-version
+Show the version and whether FFmpeg support was compiled in, then exit.
+.TP
+.BR \-e ", " \-\-extended
+Show all details: checksums, content analysis, the full filesystem section and
+the directory scan.
+.B \-\-extend
+is accepted as an alias.
+.TP
+.BR \-j ", " \-\-json
+Print machine\-readable JSON instead of text.
+When several paths are given, the output is a JSON array with one object per path.
+.TP
+.B \-\-pretty
+Indent the JSON output.
+Implies
+.BR \-\-json .
+.TP
+.BR \-\-color [ =\fIWHEN\fP ]
+Colorize the text output.
+.I WHEN
+is
+.BR auto ,
+.B always
+or
+.BR never ;
+without
+.I WHEN
+it means
+.BR always .
+When the option is not given,
+.B auto
+is used: colors only when standard output is a terminal.
+.B \-\-colour
+is accepted as well.
+.TP
+.B \-\-no\-color
+Same as
+.BR \-\-color=never .
+.TP
+.BI \-\-hash= LIST
+Checksums to compute, as a comma\-separated list of
+.BR md5 ,
+.BR sha1 ,
+.BR sha256 ,
+.B all
+or
+.BR none .
+Without
+.B \-\-extended
+no checksum is computed unless this option is given; with it the default is
+.BR sha256 .
+.TP
+.B \-\-no\-hash
+Do not compute any checksum.
+Useful with
+.B \-\-extended
+on very large files.
+.TP
+.BI \-\-verify= HASH
+Compare the file checksum with
+.IR HASH .
+The algorithm (MD5, SHA\-1 or SHA\-256) is chosen by the length of
+.IR HASH ;
+case does not matter.
+On a mismatch the exit status is 1.
+.TP
+.BR \-n ", " \-\-top =\fIN\fP
+Number of largest files listed for a directory (default 5, 0 disables the list).
+.TP
+.BR \-d ", " \-\-max\-depth =\fIN\fP
+Do not descend more than
+.I N
+levels below a directory given on the command line
+.RI ( N
+must be at least 1).
+.TP
+.B \-\-no\-content
+Skip content analysis (text statistics, media, image, EXIF, archive, PDF and ELF
+details).
+The type is still detected.
+.TP
+.B \-\-
+Treat all following arguments as paths, even if they begin with
+.BR \- .
+.PP
+The options
+.BR \-\-hash ,
+.BR \-\-verify ,
+.B \-n
+and
+.B \-d
+accept their value either after
+.B =
+(long form) or as the next argument, for example
+.B \-\-top=10
+or
+.BR "\-n 10" .
+.SH EXIT STATUS
+.TP
+.B 0
+All paths were inspected successfully.
+.TP
+.B 1
+A path does not exist or could not be inspected, or
+.B \-\-verify
+did not match.
+.TP
+.B 2
+Invalid command line.
+.SH ENVIRONMENT
+.TP
+.B NO_COLOR
+When set to a non\-empty value, colors are disabled in
+.B auto
+mode (see
+.UR https://no-color.org
+.UE ).
+.TP
+.B TERM
+When set to
+.BR dumb ,
+colors are disabled in
+.B auto
+mode.
+.SH NOTES
+The creation (birth) time is only shown when the kernel and the filesystem
+provide it through
+.BR statx (2).
+.PP
+In JSON output every field is present in machine\-friendly form: sizes in bytes,
+times in ISO 8601 with nanoseconds, durations in seconds.
+Sections that do not apply to a file are omitted, and problems found while
+inspecting a file are listed in the
+.B warnings
+array.
+.PP
+Computing checksums and scanning directories reads the whole file or tree.
+On large inputs a progress line is shown on standard error when it is a terminal.
+.SH EXAMPLES
+Short overview of a file:
+.PP
+.RS 4
+.EX
+file\-probe photo.jpg
+.EE
+.RE
+.PP
+Everything, including EXIF and the SHA\-256 checksum:
+.PP
+.RS 4
+.EX
+file\-probe \-e photo.jpg
+.EE
+.RE
+.PP
+Verify a downloaded image against a published checksum:
+.PP
+.RS 4
+.EX
+file\-probe \-\-verify=3f0a...c9e1 ubuntu.iso
+.EE
+.RE
+.PP
+The ten largest files in a directory, at most two levels deep:
+.PP
+.RS 4
+.EX
+file\-probe \-e \-n 10 \-d 2 \(ti/Downloads
+.EE
+.RE
+.PP
+Durations of all videos, using
+.BR jq (1):
+.PP
+.RS 4
+.EX
+file\-probe \-e \-\-json *.mp4 | jq \(aq.[].media.durationSeconds\(aq
+.EE
+.RE
+.SH SEE ALSO
+.BR file (1),
+.BR stat (1),
+.BR du (1),
+.BR sha256sum (1),
+.BR ffprobe (1),
+.BR exiftool (1),
+.BR getfattr (1)
+.SH AUTHOR
+Written by Lukáš Bečvář.
+.SH BUGS
+Report bugs at
+.UR https://github.com/lukasbecvar/file-probe/issues
+.UE .

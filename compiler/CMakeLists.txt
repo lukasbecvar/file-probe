@@ -57,7 +57,32 @@ endif()
 file_probe_warnings(file-probe)
 
 install(TARGETS file-probe RUNTIME DESTINATION bin)
+
+# short alias: fp -> file-probe (relative symlinks, so they work under any prefix)
+file(CREATE_LINK file-probe "${CMAKE_CURRENT_BINARY_DIR}/fp" SYMBOLIC)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/fp" DESTINATION bin)
 install(FILES "${FP_ROOT}/README.MD" "${FP_ROOT}/LICENSE" DESTINATION share/doc/file-probe)
+
+# man page: the source in man/ with the build version filled in, gzipped as distributions expect
+set(FP_MAN_SOURCE "${FP_ROOT}/man/file-probe.1")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${FP_MAN_SOURCE}")
+file(READ "${FP_MAN_SOURCE}" FP_MAN_TEXT)
+string(REGEX REPLACE "\"file-probe [^\"]*\"" "\"file-probe ${FILE_PROBE_VERSION}\"" FP_MAN_TEXT "${FP_MAN_TEXT}")
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/file-probe.1" CONTENT "${FP_MAN_TEXT}")
+find_program(GZIP_PROGRAM gzip)
+if(GZIP_PROGRAM)
+    add_custom_command(
+        OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/file-probe.1.gz"
+        COMMAND "${GZIP_PROGRAM}" -9 -n -c "${CMAKE_CURRENT_BINARY_DIR}/file-probe.1" > "${CMAKE_CURRENT_BINARY_DIR}/file-probe.1.gz"
+        DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/file-probe.1"
+        COMMENT "Compressing man page")
+    add_custom_target(man-page ALL DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/file-probe.1.gz")
+    file(CREATE_LINK file-probe.1.gz "${CMAKE_CURRENT_BINARY_DIR}/fp.1.gz" SYMBOLIC)
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/file-probe.1.gz" "${CMAKE_CURRENT_BINARY_DIR}/fp.1.gz" DESTINATION share/man/man1)
+else()
+    file(CREATE_LINK file-probe.1 "${CMAKE_CURRENT_BINARY_DIR}/fp.1" SYMBOLIC)
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/file-probe.1" "${CMAKE_CURRENT_BINARY_DIR}/fp.1" DESTINATION share/man/man1)
+endif()
 
 # tests
 if(FILE_PROBE_BUILD_TESTS)
@@ -75,6 +100,7 @@ if(FILE_PROBE_BUILD_TESTS)
     add_test(NAME unit-tests COMMAND file-probe-tests)
     add_test(NAME smoke-version COMMAND file-probe --version)
     add_test(NAME smoke-readme COMMAND file-probe -e "${FP_ROOT}/README.MD")
+    target_compile_definitions(file-probe-tests PRIVATE FILE_PROBE_MAN_PAGE="${FP_MAN_SOURCE}")
 endif()
 
 # packaging (cpack -G DEB / RPM)
@@ -97,5 +123,5 @@ set(CPACK_RPM_PACKAGE_LICENSE "MIT")
 set(CPACK_RPM_PACKAGE_GROUP "Applications/System")
 set(CPACK_RPM_PACKAGE_URL "https://github.com/lukasbecvar/file-probe")
 set(CPACK_RPM_PACKAGE_AUTOREQ ON)
-set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION /usr/share/doc)
+set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION /usr/share/doc /usr/share/man /usr/share/man/man1)
 include(CPack)

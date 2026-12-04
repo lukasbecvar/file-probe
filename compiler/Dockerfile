@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Builds file-probe inside a container and exports only the binary.
+# Builds file-probe inside a container and exports only the binary and its man page.
 # Use compiler/build.sh, or directly (from the project root):
 #   docker buildx build -f compiler/Dockerfile --target export --output type=local,dest=build .
 #
@@ -35,6 +35,7 @@ RUN cmake -S compiler -B /build -G Ninja \
  && if [ "${BUILD_TYPE}" = "Release" ]; then strip_flag="--strip"; fi \
  && cmake --install /build --prefix /out ${strip_flag:-}
 
-# only the binary ends up in the exported directory
+# only the binary and the man page end up in the exported directory
 FROM scratch AS export
 COPY --from=builder /out/bin/file-probe /file-probe
+COPY --from=builder /out/share/man/man1/file-probe.1.gz /file-probe.1.gz

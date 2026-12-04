@@ -48,3 +48,4 @@ RUN cmake -S compiler -B /build -G Ninja \
 
 FROM scratch AS export
 COPY --from=builder /build/file-probe /file-probe-linux-x86_64
+COPY --from=builder /build/file-probe.1.gz /file-probe.1.gz

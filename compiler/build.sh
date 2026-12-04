@@ -9,7 +9,7 @@
 #   --debug       debug build with AddressSanitizer + UBSan
 #   --no-ffmpeg   build without FFmpeg (no audio/video details)
 #   --no-test     skip unit tests
-#   --install     install build/file-probe to /usr/local/bin afterwards (uses sudo)
+#   --install     install build/file-probe (+ alias fp) and its man page to /usr/local afterwards (uses sudo)
 #   -v, --verbose show the full compiler / Docker output
 #
 # Environment: FILE_PROBE_VERSION=2.1.0 overrides the version (release builds set it from the tag)
@@ -138,11 +138,17 @@ else
     fi
     build_log="$LAST_LOG"
     run_step "Copying binary to build/" install -m755 "$cmake_dir/file-probe" "$OUT_DIR/file-probe"
+    install -m644 "$cmake_dir/file-probe.1.gz" "$OUT_DIR/file-probe.1.gz"
 fi
 
 chmod +x "$binary"
 if [[ "$install" -eq 1 ]]; then
-    run_step "Installing to /usr/local/bin" sudo install -Dm755 "$binary" /usr/local/bin/file-probe
+    run_step "Installing to /usr/local" sudo sh -c '
+        install -Dm755 "$1" /usr/local/bin/file-probe &&
+        install -Dm644 "$2" /usr/local/share/man/man1/file-probe.1.gz &&
+        ln -sf file-probe /usr/local/bin/fp &&
+        ln -sf file-probe.1.gz /usr/local/share/man/man1/fp.1.gz &&
+        { command -v mandb >/dev/null 2>&1 && mandb -q /usr/local/share/man || true; }' sh "$binary" "$OUT_DIR/file-probe.1.gz"
 fi
 
 # summary
@@ -162,7 +168,8 @@ if run_output="$("$binary" --version 2>/dev/null)"; then
 else
     warn "The binary does not run on this machine (built for a different system)."
 fi
-[[ "$install" -eq 1 ]] && detail "Installed" "/usr/local/bin/file-probe"
+detail "Man page" "$OUT_DIR/file-probe.1.gz ${C_DIM}(preview: man build/file-probe.1.gz)${C_RESET}"
+[[ "$install" -eq 1 ]] && detail "Installed" "/usr/local/bin/file-probe (alias fp), man file-probe"
 echo
 success "Build finished in $(elapsed "$total_start")"
 echo
