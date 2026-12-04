@@ -1,0 +1,43 @@
+name: tests
+
+# Runs the test suite on every push to any branch and on pull requests.
+on:
+  push:
+    branches: [ "**" ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: tests
+            args: ""
+          - name: tests (ASan + UBSan)
+            args: "--debug"
+          - name: tests (without FFmpeg)
+            args: "--no-ffmpeg"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++ cmake ninja-build pkg-config \
+            libavformat-dev libavcodec-dev libavutil-dev
+
+      - name: Run tests
+        run: compiler/test.sh --verbose ${{ matrix.args }}
+
+  static:
+    name: tests (static musl build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and test in Alpine
+        run: compiler/build.sh --static

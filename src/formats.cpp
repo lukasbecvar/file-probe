@@ -459,6 +459,7 @@ namespace file_probe {
         constexpr std::uint64_t kMaxEntries = 5'000'000;
         std::uint64_t entries = 0;
         bool truncated = false;
+        bool saw_end_marker = false;
 
         while (offset + 512 <= reader.size() && entries < kMaxEntries) {
             if (!reader.read(offset, header, sizeof(header))) {
@@ -466,6 +467,7 @@ namespace file_probe {
                 break;
             }
             if (std::all_of(header, header + 512, [](unsigned char c) { return c == 0; })) {
+                saw_end_marker = true;
                 break;  // end-of-archive marker
             }
             const auto size = tar_number(header + 124, 12);
@@ -487,7 +489,9 @@ namespace file_probe {
             const std::uint64_t data_blocks = (*size + 511) / 512;
             offset += 512 + data_blocks * 512;
         }
-        if (offset > reader.size()) {
+        // Data running past the end, or leftover bytes that are not a full header
+        // and no end-of-archive marker: the archive was cut off.
+        if (offset > reader.size() || (!saw_end_marker && offset < reader.size() && entries < kMaxEntries)) {
             truncated = true;
         }
 

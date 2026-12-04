@@ -85,11 +85,28 @@ cmake -S compiler -B build/cmake -G Ninja && cmake --build build/cmake && ctest 
 | `--install` | Install `build/file-probe` to `/usr/local/bin` (uses sudo) |
 | `-v`, `--verbose` | Show full compiler / Docker output |
 
+### Tests
+```bash
+./test.sh                 # build + run all tests with a per-module summary
+./test.sh -v              # show every test
+./test.sh zip exif        # only tests matching "zip" or "exif"
+./test.sh --debug         # under AddressSanitizer + UBSan
+./test.sh --no-ffmpeg     # build without FFmpeg (media tests are skipped)
+./test.sh --list          # list all tests
+```
+The suite (`tests/`, ~100 tests) covers hashes against reference vectors, UTF-8/encoding handling,
+magic-byte detection, image/EXIF, ZIP/tar/gzip/PDF/ELF parsers, FFmpeg probing, the collector,
+directory scanning, text/JSON rendering (JSON is validated), the CLI end to end (exit codes, output)
+and randomly corrupted files fed through every parser. The `tests` workflow runs it on every push.
+
+`./build.sh`, `./clean.sh` and `./test.sh` in the project root are shortcuts for the scripts in `compiler/`.
+
 ### Packages
 `compiler/package.sh deb|rpm [version]` builds, tests and packages for the distribution it runs on;
 packages are written to `build/packages/`.
 
 ## Releases
+Every push to any branch runs the **tests** workflow (normal, sanitizer, no-FFmpeg and static musl builds).
 Publishing a GitHub release runs three workflows that attach files to the release:
 - **build-binary** – fully static `file-probe-<version>-linux-x86_64` (works on any 64-bit Linux)
 - **build-deb** – `.deb` packages for Ubuntu 24.04, Ubuntu 26.04 and Debian 13
