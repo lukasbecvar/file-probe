@@ -51,8 +51,7 @@ file-probe -e --json *.mp4 | jq '.[].media.durationSeconds'
 ## Build
 Everything needed for building lives in [`compiler/`](compiler) (CMake project, Dockerfile and scripts).
 The final binary is always written to `build/file-probe`.
-
-### In Docker (default)
+### Docker
 Requires only Docker with buildx. The image matches your Ubuntu release, so the binary links
 against the same FFmpeg libraries as your system.
 ```bash
@@ -61,15 +60,6 @@ cd file-probe
 compiler/build.sh               # build + tests in Docker -> build/file-probe
 compiler/build.sh --install     # ... and install to /usr/local (binary, alias fp, man page; sudo)
 compiler/clean.sh               # remove build/
-```
-
-### Locally with CMake
-Requires a C++17 compiler (GCC 9+ / Clang 10+), CMake 3.16+, pkg-config and the FFmpeg development
-libraries: `sudo apt install g++ cmake ninja-build pkg-config libavformat-dev libavcodec-dev libavutil-dev`
-```bash
-compiler/build.sh --local
-# or by hand:
-cmake -S compiler -B build/cmake -G Ninja && cmake --build build/cmake && ctest --test-dir build/cmake
 ```
 
 ### Build options
