@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(file-probe VERSION 2.0.0 LANGUAGES CXX)
+project(file-probe VERSION 2.1.0 LANGUAGES CXX)
 get_filename_component(FP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 
 option(FILE_PROBE_NO_FFMPEG "Build without FFmpeg (no audio/video details)" OFF)

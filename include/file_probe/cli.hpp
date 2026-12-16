@@ -4,7 +4,7 @@
 #include "file_probe/types.hpp"
 
 #ifndef FILE_PROBE_VERSION
-#define FILE_PROBE_VERSION "2.0.0"
+#define FILE_PROBE_VERSION "2.1.0"
 #endif
 
 namespace file_probe
