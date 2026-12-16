@@ -786,10 +786,7 @@ namespace file_probe
         }
         else if (S_ISDIR(st->mode))
         {
-            if (options.extended)
-            {
-                report.sections.push_back(directory_section(path, options, report.warnings));
-            }
+            report.sections.push_back(directory_section(path, options, report.warnings));
             if (options.verify)
             {
                 report.warnings.push_back("--verify ignored: not a regular file.");
@@ -804,12 +801,27 @@ namespace file_probe
         general.fields.insert(general.fields.begin() + 1, Field {"type", "Type", report.type, json_string(report.type), true});
         if (!options.extended)
         {
-            static const char* kBasicKeys[] = {"permissions", "mode", "specialBits", "currentUserAccess", "created", "modified", "allocatedBytes"};
+            static const char* kBasicFilesystemKeys[] = {"permissions", "mode", "specialBits", "currentUserAccess", "created", "modified", "allocatedBytes"};
             auto& fields = filesystem.fields;
             fields.erase(std::remove_if(fields.begin(), fields.end(), [](const Field& field)
             {
-                return std::none_of(std::begin(kBasicKeys), std::end(kBasicKeys), [&](const char* key) { return field.key == key; });
+                return std::none_of(std::begin(kBasicFilesystemKeys), std::end(kBasicFilesystemKeys), [&](const char* key) { return field.key == key; });
             }), fields.end());
+
+            for (auto& section : report.sections)
+            {
+                if (section.key != "directory")
+                {
+                    continue;
+                }
+                static const char* kBasicDirectoryKeys[] = {"totalBytes"};
+                section.children.clear();
+                section.items.clear();
+                section.fields.erase(std::remove_if(section.fields.begin(), section.fields.end(), [](const Field& field)
+                {
+                    return std::none_of(std::begin(kBasicDirectoryKeys), std::end(kBasicDirectoryKeys), [&](const char* key) { return field.key == key; });
+                }), section.fields.end());
+            }
         }
         report.sections.push_back(std::move(filesystem));
         return report;

@@ -48,7 +48,11 @@ TEST(directory_scan_only_when_extended)
     const auto dir = make_tree("compact-tree");
     const auto report = collect_report(dir, Options {});
     CHECK_EQ(report.type, "Directory");
-    CHECK(report.find_section("directory") == nullptr);
+    const auto* directory = report.find_section("directory");
+    CHECK(directory != nullptr);
+    CHECK(test::find_field(report, "directory", "totalBytes") != nullptr);
+    CHECK(test::find_field(report, "directory", "files") == nullptr);
+    CHECK(test::find_field(report, "directory", "maxDepth") == nullptr);
 }
 
 TEST(directory_totals_and_depth)

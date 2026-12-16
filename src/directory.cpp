@@ -179,7 +179,7 @@ namespace file_probe
             section.add_raw("oldestFile", "Oldest File", relative_path(oldest->second) + "  (" + format_relative_time(oldest->first, now) + ")", "{\"path\":" + json_string(oldest->second) + ",\"modified\":" + json_string(format_time_iso(oldest->first, 0)) + "}");
         }
 
-        if (!extensions.empty() && options.top_count > 0)
+        if (options.extended && !extensions.empty() && options.top_count > 0)
         {
             std::vector<std::pair<std::string, ExtensionStats>> sorted(extensions.begin(), extensions.end());
             std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b)
@@ -200,7 +200,7 @@ namespace file_probe
             section.children.push_back(std::move(by_type));
         }
 
-        if (!largest.empty())
+        if (options.extended && !largest.empty())
         {
             std::vector<FileEntry> top;
             while (!largest.empty())

@@ -23,7 +23,7 @@ file-probe [options] <path>...
 ```
 Installed packages and `compiler/build.sh --install` also provide the short alias `fp` and a manual page (`man file-probe`).
 By default a short overview is printed (general info, content type and size, permissions, your access,
-modification/creation time and allocated size). Use `-e` / `--extended` for everything else.
+modification/creation time and allocated size; for directories, total size). Use `-e` / `--extended` for everything else.
 | Option | Description |
 |---|---|
 | `-e`, `--extended` | Show all details: checksums, content analysis, full filesystem info, directory scan |
